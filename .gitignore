@@ -1,0 +1,38 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Frontend
+node_modules/
+dist/
+build/
+
+# IDE et systeme
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Donnees locales et projets importes
+uploads/
+.backend_snapshot.json
+
+# Logs
+*.log
+
+# Fichiers de sauvegarde
+*.backup
+*_backup.py
