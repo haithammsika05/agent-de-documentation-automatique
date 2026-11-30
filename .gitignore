@@ -14,17 +14,28 @@ __pycache__/
 .coverage
 htmlcov/
 
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+dist/
+
 # Fichiers d'environnement et secrets (JAMAIS dans le dépôt)
 .env
 *.env.local
 *.pem
 *.key
 
-# Fichiers temporaires et OS
+# Fichiers temporaires, uploads et archives externes
 .DS_Store
 Thumbs.db
 *.tmp
 *.log
+uploads/
+.backend_snapshot.json
+DocuGeniusAI/
+MLflow*.zip
+Projet agent documentation/
 
 # Modèles locaux et données volumineuses hors échantillon
 *.gguf
