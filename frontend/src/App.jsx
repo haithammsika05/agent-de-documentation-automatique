@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import "./App.css";
@@ -29,7 +29,7 @@ const aiStyles = `
 
 
 
-const API = "http://127.0.0.1:8000";
+const API = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
 function Icon({ name }) {
   const shapes = {
@@ -50,8 +50,23 @@ function Icon({ name }) {
 
 function errorText(value) {
   if (typeof value === "string") return value;
-  if (Array.isArray(value)) return value.map(x => typeof x === "string" ? x : `${Array.isArray(x.loc) ? x.loc.join(" → ") + " : " : ""}${x.msg || JSON.stringify(x)}`).join("\\n");
-  return value?.detail || value?.message || value?.msg || JSON.stringify(value) || "Erreur inconnue.";
+
+  if (Array.isArray(value)) {
+    return value.map(item => {
+      if (typeof item === "string") return item;
+      const location = Array.isArray(item.loc) ? item.loc.join(" → ") + " : " : "";
+      return `${location}${item.msg || JSON.stringify(item)}`;
+    }).join("\n");
+  }
+
+  if (value && typeof value === "object") {
+    const detail = value.detail ?? value.message ?? value.msg;
+    if (Array.isArray(detail)) return errorText(detail);
+    if (typeof detail === "string") return detail;
+    if (detail !== undefined) return JSON.stringify(detail, null, 2);
+  }
+
+  return "Une erreur inattendue est survenue.";
 }
 
 async function parseResponse(response) {
@@ -82,36 +97,94 @@ export default function App() {
 
   const hasProject = Boolean(projectPath.trim());
   const stats = analysis?.analysis || analysis?.analyse || analysis || {};
+  const analyzedFiles = Array.isArray(stats.files) ? stats.files : [];
+  const successRate = stats.total_files
+    ? Math.round((stats.successful_files / stats.total_files) * 100)
+    : 0;
   const routes = apiAnalysis?.api_analysis?.routes || apiAnalysis?.routes || [];
   const totalRoutes = apiAnalysis?.api_analysis?.total_routes ?? apiAnalysis?.total_routes ?? routes.length;
-  const projectLabel = useMemo(() => selectedFile?.name?.replace(/\\.zip$/i, "") || projectPath.replace(/[\\\\/]+$/, "").split(/[\\\\/]/).pop() || "Aucun projet importé", [selectedFile, projectPath]);
+  const projectLabel = useMemo(() => selectedFile?.name?.replace(/\\.zip$/i, "") || projectPath.replace(/[\\\\/]+$/, "").split(/[\\\\/]/).pop() || "Aucun projet importÃ©", [selectedFile, projectPath]);
 
   async function post(endpoint, body, label) {
-    if (!hasProject) { setError("Importez un projet ZIP avant de lancer une opération."); return null; }
+    if (!hasProject) { setError("Importez un projet ZIP avant de lancer une opÃ©ration."); return null; }
     setBusy(true); setActiveAction(label); setError(""); setNotice("");
     try {
       const response = await fetch(`${API}${endpoint}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await parseResponse(response);
-      setNotice(data.message || `${label} terminé avec succès.`);
+      setNotice(data.message || `${label} terminÃ© avec succÃ¨s.`);
       return data;
     } catch (e) { setError(e.message || `Erreur pendant ${label}.`); return null; }
     finally { setBusy(false); setActiveAction(""); }
   }
 
   async function uploadProject(event) {
-    const file = event.target.files?.[0];
+    const input = event.target;
+    const file = input.files?.[0];
+
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith(".zip")) { setError("Le format accepté est ZIP."); event.target.value = ""; return; }
-    setBusy(true); setActiveAction("Importation du projet"); setError(""); setNotice("");
-    setSelectedFile(file); setAnalysis(null); setApiAnalysis(null); setUpdateResult(null); setChanges(null); setArtifacts({ readme: null, apiDocs: null, pdf: null, architecture: null });
+
+    if (busy) {
+      input.value = "";
+      return;
+    }
+
+    const maxSize = 50 * 1024 * 1024;
+
+    if (!file.name.toLowerCase().endsWith(".zip")) {
+      setError("Format invalide : veuillez sélectionner un fichier ZIP.");
+      input.value = "";
+      return;
+    }
+
+    if (file.size > maxSize) {
+      setError("Fichier trop volumineux : la taille maximale autorisée est de 50 Mo.");
+      input.value = "";
+      return;
+    }
+
+    setBusy(true);
+    setActiveAction("Importation du projet");
+    setError("");
+    setNotice("");
+
+    setSelectedFile(file);
+    setAnalysis(null);
+    setApiAnalysis(null);
+    setUpdateResult(null);
+    setChanges(null);
+    setAiDocumentation(null);
+    setArtifacts({
+      readme: null,
+      apiDocs: null,
+      pdf: null,
+      architecture: null
+    });
+
     try {
-      const form = new FormData(); form.append("file", file);
-      const response = await fetch(`${API}/api/upload-project`, { method: "POST", body: form });
+      const form = new FormData();
+      form.append("file", file);
+
+      const response = await fetch(`${API}/api/upload-project`, {
+        method: "POST",
+        body: form
+      });
+
       const data = await parseResponse(response);
-      if (!data.project_path) throw new Error("Le serveur n'a pas retourné le chemin du projet.");
-      setProjectPath(data.project_path); setNotice(data.message || "Projet importé avec succès.");
-    } catch (e) { setError(e.message || "Erreur pendant l'importation."); setSelectedFile(null); }
-    finally { setBusy(false); setActiveAction(""); event.target.value = ""; }
+
+      if (!data.project_path) {
+        throw new Error("Le serveur n'a pas retourné le chemin du projet.");
+      }
+
+      setProjectPath(data.project_path);
+      setNotice(data.message || "Projet importé avec succès.");
+    } catch (e) {
+      setError(e.message || "Erreur pendant l'importation du projet.");
+      setSelectedFile(null);
+    } finally {
+      setBusy(false);
+      setActiveAction("");
+      input.value = "";
+    }
   }
 
   async function runAnalysis() {
@@ -119,32 +192,32 @@ export default function App() {
     if (data) setAnalysis(data);
   }
   async function runApiAnalysis() {
-    const data = await post("/api/analyze-apis", { project_path: projectPath.trim() }, "Détection des API");
+    const data = await post("/api/analyze-apis", { project_path: projectPath.trim() }, "DÃ©tection des API");
     if (data) setApiAnalysis(data);
   }
   async function generateReadme() {
     const clean = projectPath.trim().replace(/[\\\\/]+$/, "");
-    const data = await post("/api/generate-readme", { project_path: projectPath.trim(), output_path: `${clean}\\\\..\\\\README_GENERATED.md` }, "Génération README");
+    const data = await post("/api/generate-readme", { project_path: projectPath.trim(), output_path: `${clean}\\\\..\\\\README_GENERATED.md` }, "GÃ©nÃ©ration README");
     if (data) setArtifacts(old => ({ ...old, readme: data }));
   }
   async function generateApiDocs() {
-    const data = await post("/api/generate-api-docs", { project_path: projectPath.trim() }, "Génération documentation API");
+    const data = await post("/api/generate-api-docs", { project_path: projectPath.trim() }, "GÃ©nÃ©ration documentation API");
     if (data) setArtifacts(old => ({ ...old, apiDocs: data }));
   }
   async function generatePdf() {
-    const data = await post("/api/generate-pdf-report", { project_path: projectPath.trim() }, "Génération rapport PDF");
+    const data = await post("/api/generate-pdf-report", { project_path: projectPath.trim() }, "GÃ©nÃ©ration rapport PDF");
     if (data) setArtifacts(old => ({ ...old, pdf: data }));
   }
   async function generateArchitecture() {
-    const data = await post("/api/generate-architecture", { project_path: projectPath.trim() }, "Génération de l'architecture");
+    const data = await post("/api/generate-architecture", { project_path: projectPath.trim() }, "GÃ©nÃ©ration de l'architecture");
     if (data) setArtifacts(old => ({ ...old, architecture: data }));
   }
   async function detectProjectChanges() {
-    const data = await post("/api/detect-changes", { project_path: projectPath.trim() }, "Détection des modifications");
+    const data = await post("/api/detect-changes", { project_path: projectPath.trim() }, "DÃ©tection des modifications");
     if (data) setChanges(data);
   }
   async function autoUpdateDocs() {
-    const data = await post("/api/auto-update-docs", { project_path: projectPath.trim() }, "Mise à jour automatique de la documentation");
+    const data = await post("/api/auto-update-docs", { project_path: projectPath.trim() }, "Mise Ã  jour automatique de la documentation");
     if (data) {
       setUpdateResult(data);
       if (data.updated) {
@@ -161,7 +234,7 @@ export default function App() {
   }
   async function explainCodeWithAI() {
     if (!aiCode.trim()) {
-      setError("Collez du code à expliquer avant de lancer l'analyse IA.");
+      setError("Collez du code Ã  expliquer avant de lancer l'analyse IA.");
       return;
     }
 
@@ -182,10 +255,10 @@ export default function App() {
       });
 
       const data = await parseResponse(response);
-      setAiExplanation(data.explanation || "Le modèle n'a retourné aucune explication.");
-      setNotice(`Explication générée avec ${data.model || "Ollama"}.`);
+      setAiExplanation(data.explanation || "Le modÃ¨le n'a retournÃ© aucune explication.");
+      setNotice(`Explication gÃ©nÃ©rÃ©e avec ${data.model || "Ollama"}.`);
     } catch (e) {
-      setError(e.message || "Impossible de générer l'explication IA.");
+      setError(e.message || "Impossible de gÃ©nÃ©rer l'explication IA.");
     } finally {
       setBusy(false);
       setActiveAction("");
@@ -199,7 +272,7 @@ export default function App() {
         project_path: projectPath.trim(),
         max_items: Number(aiDocMaxItems)
       },
-      "Génération de la documentation IA"
+      "GÃ©nÃ©ration de la documentation IA"
     );
 
     if (data) {
@@ -210,17 +283,59 @@ export default function App() {
   }
 
   async function downloadFile(endpoint, filename, expectedType) {
-    setBusy(true); setActiveAction(`Téléchargement ${filename}`); setError("");
+    setBusy(true);
+    setActiveAction(`Téléchargement ${filename}`);
+    setError("");
+    setNotice("");
+
+    let objectUrl = null;
+
     try {
       const response = await fetch(`${API}${endpoint}`);
-      if (!response.ok) await parseResponse(response);
+
+      if (!response.ok) {
+        await parseResponse(response);
+        throw new Error("Le téléchargement a échoué.");
+      }
+
       const blob = await response.blob();
-      if (expectedType && blob.type && !blob.type.includes(expectedType)) throw new Error("Format de fichier inattendu.");
-      const url = URL.createObjectURL(blob); const a = document.createElement("a");
-      a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-      setNotice(`${filename} téléchargé.`);
-    } catch (e) { setError(e.message || "Téléchargement impossible."); }
-    finally { setBusy(false); setActiveAction(""); }
+
+      if (blob.size === 0) {
+        throw new Error("Le fichier téléchargé est vide.");
+      }
+
+      if (expectedType === "pdf" && blob.type && !blob.type.includes("pdf")) {
+        throw new Error("Le fichier reçu n'est pas un PDF valide.");
+      }
+
+      if (expectedType === "text" && blob.type &&
+          !blob.type.startsWith("text/") &&
+          !blob.type.includes("octet-stream")) {
+        throw new Error("Le fichier reçu n'est pas un document texte valide.");
+      }
+
+      objectUrl = URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = filename;
+      link.style.display = "none";
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setNotice(`${filename} téléchargé avec succès.`);
+    } catch (e) {
+      setError(e.message || `Impossible de télécharger ${filename}.`);
+    } finally {
+      if (objectUrl) {
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      }
+
+      setBusy(false);
+      setActiveAction("");
+    }
   }
   function downloadJson() {
     const blob = new Blob([JSON.stringify({ analysis, api_analysis: apiAnalysis, changes, auto_update: updateResult, artifacts }, null, 2)], { type: "application/json;charset=utf-8" });
@@ -238,43 +353,43 @@ export default function App() {
     <main id="top" className="main-wrap">
       <section className="hero">
         <div className="hero-copy">
-          <div className="eyebrow"><span className="eyebrow-line" /> AUTOMATISATION • ANALYSE • DOCUMENTATION</div>
-          <h1>Votre code mérite une<br /><span>documentation claire.</span></h1>
-          <p>Analysez vos projets Python, détectez les endpoints API et générez une documentation technique professionnelle en quelques instants.</p>
-          <div className="hero-tags"><span><Icon name="spark" /> Analyse intelligente</span><span><Icon name="check" /> Workflow simplifié</span></div>
+          <div className="eyebrow"><span className="eyebrow-line" /> AUTOMATISATION â€¢ ANALYSE â€¢ DOCUMENTATION</div>
+          <h1>Votre code mÃ©rite une<br /><span>documentation claire.</span></h1>
+          <p>Analysez vos projets Python, dÃ©tectez les endpoints API et gÃ©nÃ©rez une documentation technique professionnelle en quelques instants.</p>
+          <div className="hero-tags"><span><Icon name="spark" /> Analyse intelligente</span><span><Icon name="check" /> Workflow simplifiÃ©</span></div>
         </div>
         <div className="hero-visual"><div className="visual-orbit orbit-a" /><div className="visual-orbit orbit-b" /><div className="visual-core"><Icon name="code" /></div><div className="floating-chip chip-top"><i /> PYTHON ANALYSIS</div><div className="floating-chip chip-bottom"><Icon name="file" /> AUTO DOCUMENTATION</div></div>
       </section>
 
       <section className="workspace-grid">
         <aside className="sidebar panel">
-          <div className="panel-kicker">VOTRE ESPACE</div><h2>Projet source</h2><p className="muted">Importez une archive ZIP pour démarrer.</p>
+          <div className="panel-kicker">VOTRE ESPACE</div><h2>Projet source</h2><p className="muted">Importez une archive ZIP pour dÃ©marrer.</p>
           <label className={`dropzone ${selectedFile ? "has-file" : ""}`}>
             <input type="file" accept=".zip" onChange={uploadProject} disabled={busy} />
             <span className="drop-icon"><Icon name="upload" /></span>
             <strong>{selectedFile ? selectedFile.name : "Importer votre projet"}</strong>
-            <span>{selectedFile ? "Archive sélectionnée" : "Cliquez pour parcourir les fichiers"}</span><small>FORMAT ZIP • LIMITE 50 MB</small>
+            <span>{selectedFile ? "Archive sÃ©lectionnÃ©e" : "Cliquez pour parcourir les fichiers"}</span><small>FORMAT ZIP â€¢ LIMITE 50 MB</small>
           </label>
-          <div className="project-meta"><span className="meta-label">PROJET ACTUEL</span><strong>{projectLabel}</strong><span className="path-text" title={projectPath}>{projectPath || "Aucun chemin défini"}</span></div>
+          <div className="project-meta"><span className="meta-label">PROJET ACTUEL</span><strong>{projectLabel}</strong><span className="path-text" title={projectPath}>{projectPath || "Aucun chemin dÃ©fini"}</span></div>
           <label className="field-label" htmlFor="project-path">Chemin du projet</label>
-          <input id="project-path" className="path-input" value={projectPath} onChange={e => setProjectPath(e.target.value)} placeholder="Chemin du projet importé" disabled={busy} />
+          <input id="project-path" className="path-input" value={projectPath} onChange={e => setProjectPath(e.target.value)} placeholder="Chemin du projet importÃ©" disabled={busy} />
           <div className="sidebar-note"><Icon name="alert" /> Le backend doit fonctionner sur 127.0.0.1:8000.</div>
         </aside>
 
         <div className="content-column">
           <section className="panel tools-panel">
-            <div className="section-top"><div><div className="panel-kicker">CENTRE DE CONTRÔLE</div><h2>Outils de documentation</h2><p className="muted">Choisissez les opérations à effectuer sur votre projet.</p></div><span className="step-count">01 <i>/ 08</i></span></div>
+            <div className="section-top"><div><div className="panel-kicker">CENTRE DE CONTRÃ”LE</div><h2>Outils de documentation</h2><p className="muted">Choisissez les opÃ©rations Ã  effectuer sur votre projet.</p></div><span className="step-count">01 <i>/ 08</i></span></div>
             <div className="tool-grid">
-              <button className="tool-card" onClick={runAnalysis} disabled={busy || !hasProject}><span className="tool-icon violet"><Icon name="scan" /></span><span className="tool-number">01</span><strong>Analyser le code</strong><small>Fichiers, fonctions, classes et structure Python.</small><span className="tool-link">Lancer l'analyse <b>↗</b></span></button>
-              <button className="tool-card" onClick={runApiAnalysis} disabled={busy || !hasProject}><span className="tool-icon blue"><Icon name="api" /></span><span className="tool-number">02</span><strong>Détecter les API</strong><small>Routes, méthodes HTTP et fonctions associées.</small><span className="tool-link">Détecter les routes <b>↗</b></span></button>
-              <button className="tool-card" onClick={generateReadme} disabled={busy || !hasProject}><span className="tool-icon mint"><Icon name="file" /></span><span className="tool-number">03</span><strong>Générer README</strong><small>Une présentation structurée du projet.</small><span className="tool-link">Créer le README <b>↗</b></span></button>
-              <button className="tool-card" onClick={generateApiDocs} disabled={busy || !hasProject}><span className="tool-icon amber"><Icon name="code" /></span><span className="tool-number">04</span><strong>Documentation API</strong><small>Un document dédié aux endpoints détectés.</small><span className="tool-link">Documenter les API <b>↗</b></span></button>
-              <button className="tool-card tool-card-featured" onClick={generatePdf} disabled={busy || !hasProject}><span className="tool-icon rose"><Icon name="pdf" /></span><span className="tool-number">05</span><strong>Rapport PDF</strong><small>Un rapport technique complet, prêt à consulter.</small><span className="tool-link">Générer le rapport <b>↗</b></span></button>
-              <button className="tool-card" onClick={generateArchitecture} disabled={busy || !hasProject}><span className="tool-icon blue"><Icon name="code" /></span><span className="tool-number">06</span><strong>Architecture du projet</strong><small>Composants, modules et dépendances internes.</small><span className="tool-link">Générer l'architecture <b>↗</b></span></button>
-              <button className="tool-card" onClick={detectProjectChanges} disabled={busy || !hasProject}><span className="tool-icon violet"><Icon name="scan" /></span><span className="tool-number">07</span><strong>Détecter les modifications</strong><small>Identifier les fichiers ajoutés, modifiés ou supprimés depuis le dernier scan.</small><span className="tool-link">Comparer les versions <b>↗</b></span></button>
-              <button className="tool-card tool-card-featured" onClick={autoUpdateDocs} disabled={busy || !hasProject}><span className="tool-icon mint"><Icon name="refresh" /></span><span className="tool-number">08</span><strong>Actualiser la documentation</strong><small>Détecter les changements et régénérer les quatre livrables.</small><span className="tool-link">Actualiser maintenant <b>↗</b></span></button>
+              <button className="tool-card" onClick={runAnalysis} disabled={busy || !hasProject}><span className="tool-icon violet"><Icon name="scan" /></span><span className="tool-number">01</span><strong>Analyser le code</strong><small>Fichiers, fonctions, classes et structure Python.</small><span className="tool-link">Lancer l'analyse <b>â†—</b></span></button>
+              <button className="tool-card" onClick={runApiAnalysis} disabled={busy || !hasProject}><span className="tool-icon blue"><Icon name="api" /></span><span className="tool-number">02</span><strong>DÃ©tecter les API</strong><small>Routes, mÃ©thodes HTTP et fonctions associÃ©es.</small><span className="tool-link">DÃ©tecter les routes <b>â†—</b></span></button>
+              <button className="tool-card" onClick={generateReadme} disabled={busy || !hasProject}><span className="tool-icon mint"><Icon name="file" /></span><span className="tool-number">03</span><strong>GÃ©nÃ©rer README</strong><small>Une prÃ©sentation structurÃ©e du projet.</small><span className="tool-link">CrÃ©er le README <b>â†—</b></span></button>
+              <button className="tool-card" onClick={generateApiDocs} disabled={busy || !hasProject}><span className="tool-icon amber"><Icon name="code" /></span><span className="tool-number">04</span><strong>Documentation API</strong><small>Un document dÃ©diÃ© aux endpoints dÃ©tectÃ©s.</small><span className="tool-link">Documenter les API <b>â†—</b></span></button>
+              <button className="tool-card tool-card-featured" onClick={generatePdf} disabled={busy || !hasProject}><span className="tool-icon rose"><Icon name="pdf" /></span><span className="tool-number">05</span><strong>Rapport PDF</strong><small>Un rapport technique complet, prÃªt Ã  consulter.</small><span className="tool-link">GÃ©nÃ©rer le rapport <b>â†—</b></span></button>
+              <button className="tool-card" onClick={generateArchitecture} disabled={busy || !hasProject}><span className="tool-icon blue"><Icon name="code" /></span><span className="tool-number">06</span><strong>Architecture du projet</strong><small>Composants, modules et dÃ©pendances internes.</small><span className="tool-link">GÃ©nÃ©rer l'architecture <b>â†—</b></span></button>
+              <button className="tool-card" onClick={detectProjectChanges} disabled={busy || !hasProject}><span className="tool-icon violet"><Icon name="scan" /></span><span className="tool-number">07</span><strong>DÃ©tecter les modifications</strong><small>Identifier les fichiers ajoutÃ©s, modifiÃ©s ou supprimÃ©s depuis le dernier scan.</small><span className="tool-link">Comparer les versions <b>â†—</b></span></button>
+              <button className="tool-card tool-card-featured" onClick={autoUpdateDocs} disabled={busy || !hasProject}><span className="tool-icon mint"><Icon name="refresh" /></span><span className="tool-number">08</span><strong>Actualiser la documentation</strong><small>DÃ©tecter les changements et rÃ©gÃ©nÃ©rer les quatre livrables.</small><span className="tool-link">Actualiser maintenant <b>â†—</b></span></button>
             </div>
-            {busy && <div className="progress-row"><span className="spinner" /><div><strong>Traitement en cours</strong><small>{activeAction}…</small></div></div>}
+            {busy && <div className="progress-row"><span className="spinner" /><div><strong>Traitement en cours</strong><small>{activeAction}â€¦</small></div></div>}
             {error && <div className="alert alert-error"><Icon name="alert" />{error}</div>}
             {notice && !error && <div className="alert alert-success"><Icon name="check" />{notice}</div>}
           </section>
@@ -282,9 +397,9 @@ export default function App() {
           <section className="panel tools-panel ai-assistant-panel">
             <div className="section-top">
               <div>
-                <div className="panel-kicker">ASSISTANT INTELLIGENT • OLLAMA</div>
+                <div className="panel-kicker">ASSISTANT INTELLIGENT â€¢ OLLAMA</div>
                 <h2>Expliquer du code avec l'IA</h2>
-                <p className="muted">Collez un extrait de code : Qwen 2.5 génère une documentation technique en français.</p>
+                <p className="muted">Collez un extrait de code : Qwen 2.5 gÃ©nÃ¨re une documentation technique en franÃ§ais.</p>
               </div>
               <span className="connection"><i /> QWEN 2.5:3B</span>
             </div>
@@ -328,19 +443,19 @@ export default function App() {
                 disabled={busy || !aiCode.trim()}
               >
                 <Icon name="spark" />
-                {busy && activeAction === "Explication du code avec Ollama" ? "Génération..." : "Générer l'explication IA"}
+                {busy && activeAction === "Explication du code avec Ollama" ? "GÃ©nÃ©ration..." : "GÃ©nÃ©rer l'explication IA"}
               </button>
-              <small>Le code est analysé comme du texte et n'est pas exécuté.</small>
+              <small>Le code est analysÃ© comme du texte et n'est pas exÃ©cutÃ©.</small>
             </div>
 
             {aiExplanation && (
               <div className="ai-result">
                 <div className="routes-heading">
                   <div>
-                    <div className="panel-kicker">RÉSULTAT DE L'IA</div>
-                    <h3>Documentation générée</h3>
+                    <div className="panel-kicker">RÃ‰SULTAT DE L'IA</div>
+                    <h3>Documentation gÃ©nÃ©rÃ©e</h3>
                   </div>
-                  <span>Qwen 2.5 • Ollama local</span>
+                  <span>Qwen 2.5 â€¢ Ollama local</span>
                 </div>
                 <div className="ai-explanation">
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>
@@ -354,10 +469,10 @@ export default function App() {
           <section className="panel tools-panel ai-assistant-panel">
             <div className="section-top">
               <div>
-                <div className="panel-kicker">DOCUMENTATION AUTOMATIQUE • OLLAMA</div>
+                <div className="panel-kicker">DOCUMENTATION AUTOMATIQUE â€¢ OLLAMA</div>
                 <h2>Documentation intelligente du projet</h2>
                 <p className="muted">
-                  Analysez les fonctions et classes Python et générez
+                  Analysez les fonctions et classes Python et gÃ©nÃ©rez
                   automatiquement AI_DOCUMENTATION.md.
                 </p>
               </div>
@@ -366,7 +481,7 @@ export default function App() {
 
             <div className="ai-actions">
               <label className="ai-field">
-                <span className="field-label">Nombre d'éléments à analyser (1 à 40)</span>
+                <span className="field-label">Nombre d'Ã©lÃ©ments Ã  analyser (1 Ã  40)</span>
                 <input
                   className="path-input"
                   type="number"
@@ -386,9 +501,9 @@ export default function App() {
                 disabled={busy || !hasProject}
               >
                 <Icon name="spark" />
-                {busy && activeAction === "Génération de la documentation IA"
+                {busy && activeAction === "GÃ©nÃ©ration de la documentation IA"
                   ? "Analyse en cours..."
-                  : "Générer AI_DOCUMENTATION.md"}
+                  : "GÃ©nÃ©rer AI_DOCUMENTATION.md"}
               </button>
             </div>
 
@@ -396,8 +511,8 @@ export default function App() {
               <div className="ai-result">
                 <div className="routes-heading">
                   <div>
-                    <div className="panel-kicker">RÉSULTAT DE L'ANALYSE IA</div>
-                    <h3>Documentation générée avec succès</h3>
+                    <div className="panel-kicker">RÃ‰SULTAT DE L'ANALYSE IA</div>
+                    <h3>Documentation gÃ©nÃ©rÃ©e avec succÃ¨s</h3>
                   </div>
                   <span>Ollama local</span>
                 </div>
@@ -408,17 +523,17 @@ export default function App() {
                     <strong>{aiDocumentation.result?.scanned_files ?? 0}</strong>
                   </div>
                   <div className="stat-card">
-                    <span>Éléments analysés</span>
+                    <span>Ã‰lÃ©ments analysÃ©s</span>
                     <strong>{aiDocumentation.result?.items_analyzed ?? 0}</strong>
                   </div>
                   <div className="stat-card">
-                    <span>Analyses réussies</span>
+                    <span>Analyses rÃ©ussies</span>
                     <strong className="stat-green">
                       {aiDocumentation.result?.successful_items ?? 0}
                     </strong>
                   </div>
                   <div className="stat-card">
-                    <span>Analyses échouées</span>
+                    <span>Analyses Ã©chouÃ©es</span>
                     <strong>{aiDocumentation.result?.failed_items ?? 0}</strong>
                   </div>
                 </div>
@@ -433,54 +548,132 @@ export default function App() {
                   disabled={busy}
                 >
                   <Icon name="download" />
-                  Télécharger AI_DOCUMENTATION.md
+                  TÃ©lÃ©charger AI_DOCUMENTATION.md
                 </button>
               </div>
             )}
           </section>
 
           <section className="panel results-panel">
-            <div className="section-top"><div><div className="panel-kicker">VUE D'ENSEMBLE</div><h2>Résultats & livrables</h2><p className="muted">Les résultats de vos opérations apparaîtront ici.</p></div><button className="export-button" onClick={downloadJson} disabled={!analysis && !apiAnalysis && !updateResult && !artifacts.readme && !artifacts.apiDocs && !artifacts.pdf && !artifacts.architecture}><Icon name="download" /> Export JSON</button></div>
+            <div className="section-top"><div><div className="panel-kicker">VUE D'ENSEMBLE</div><h2>RÃ©sultats & livrables</h2><p className="muted">Les rÃ©sultats de vos opÃ©rations apparaÃ®tront ici.</p></div><button className="export-button" onClick={downloadJson} disabled={!analysis && !apiAnalysis && !updateResult && !artifacts.readme && !artifacts.apiDocs && !artifacts.pdf && !artifacts.architecture}><Icon name="download" /> Export JSON</button></div>
             <div className="stats-grid">
-              <div className="stat-card"><span>Fichiers analysés</span><strong>{stats.total_files ?? "—"}</strong><small>Projet source</small></div>
-              <div className="stat-card"><span>Fichiers réussis</span><strong className="stat-green">{stats.successful_files ?? "—"}</strong><small>Sans erreur d'analyse</small></div>
-              <div className="stat-card"><span>Fonctions détectées</span><strong>{stats.total_functions ?? "—"}</strong><small>Code Python</small></div>
-              <div className="stat-card"><span>Routes API</span><strong>{totalRoutes || "—"}</strong><small>Endpoints repérés</small></div>
+              <div className="stat-card"><span>Fichiers analysÃ©s</span><strong>{stats.total_files ?? "â€”"}</strong><small>Projet source</small></div>
+              <div className="stat-card"><span>Fichiers rÃ©ussis</span><strong className="stat-green">{stats.successful_files ?? "â€”"}</strong><small>Sans erreur d'analyse</small></div>
+              <div className="stat-card"><span>Fonctions dÃ©tectÃ©es</span><strong>{stats.total_functions ?? "â€”"}</strong><small>Code Python</small></div>
+              <div className="stat-card"><span>Routes API</span><strong>{totalRoutes || "â€”"}</strong><small>Endpoints repÃ©rÃ©s</small></div>
             </div>
+            {analysis && (
+              <div className="routes-section">
+                <div className="routes-heading">
+                  <div>
+                    <div className="panel-kicker">QUALITÉ DE L'ANALYSE</div>
+                    <h3>Rapport des fichiers</h3>
+                  </div>
+                  <span>{successRate}% de réussite</span>
+                </div>
+
+                <div className="stats-grid">
+                  <div className="stat-card">
+                    <span>Classes détectées</span>
+                    <strong>{stats.total_classes ?? 0}</strong>
+                  </div>
+                  <div className="stat-card">
+                    <span>Fichiers en erreur</span>
+                    <strong>{stats.error_files ?? 0}</strong>
+                  </div>
+                  <div className="stat-card">
+                    <span>Taux de réussite</span>
+                    <strong className="stat-green">{successRate}%</strong>
+                  </div>
+                </div>
+
+                <div className="table-wrap">
+                  <h4>Fichiers analysés ({analyzedFiles.length})</h4>
+                  {analyzedFiles.length > 0 ? (
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>FICHIER</th>
+                          <th>STATUT</th>
+                          <th>LIGNES</th>
+                          <th>FONCTIONS</th>
+                          <th>CLASSES</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {analyzedFiles.map((file, index) => (
+                          <tr key={`${file.file}-${index}`}>
+                            <td className="route-path">{file.file?.split(/[\\/]/).pop() || "Fichier inconnu"}</td>
+                            <td>
+                              <span className={file.status === "success" ? "generated" : "pending"}>
+                                {file.status === "success" ? "RÉUSSI" : "ERREUR"}
+                              </span>
+                            </td>
+                            <td>{file.lines ?? "—"}</td>
+                            <td>{file.functions?.length ?? 0}</td>
+                            <td>{file.classes?.length ?? 0}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <p className="muted">Aucun détail de fichier disponible.</p>
+                  )}
+                </div>
+
+                {analyzedFiles.some(file => file.status === "error") && (
+                  <div className="table-wrap">
+                    <h4>Erreurs détectées</h4>
+                    {analyzedFiles.filter(file => file.status === "error").map((file, index) => (
+                      <div className="alert alert-error" key={`${file.file}-${index}`}>
+                        <Icon name="alert" />
+                        <span>{file.file} : {file.error || "Erreur inconnue"}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {changes && <div className="routes-section">
-              <div className="routes-heading"><div><div className="panel-kicker">SUIVI DES MODIFICATIONS</div><h3>Changements détectés</h3></div><span>{changes.total_changes ?? 0} changement(s)</span></div>
+              <div className="routes-heading"><div><div className="panel-kicker">SUIVI DES MODIFICATIONS</div><h3>Changements dÃ©tectÃ©s</h3></div><span>{changes.total_changes ?? 0} changement(s)</span></div>
               <div className="stats-grid">
-                <div className="stat-card"><span>Ajoutés</span><strong>{changes.added?.length ?? 0}</strong><small>Fichiers Python</small></div>
-                <div className="stat-card"><span>Modifiés</span><strong>{changes.modified?.length ?? 0}</strong><small>Fichiers Python</small></div>
-                <div className="stat-card"><span>Supprimés</span><strong>{changes.deleted?.length ?? 0}</strong><small>Fichiers Python</small></div>
+                <div className="stat-card"><span>AjoutÃ©s</span><strong>{changes.added?.length ?? 0}</strong><small>Fichiers Python</small></div>
+                <div className="stat-card"><span>ModifiÃ©s</span><strong>{changes.modified?.length ?? 0}</strong><small>Fichiers Python</small></div>
+                <div className="stat-card"><span>SupprimÃ©s</span><strong>{changes.deleted?.length ?? 0}</strong><small>Fichiers Python</small></div>
               </div>
             </div>}
             {updateResult && <div className="routes-section">
               <div className="routes-heading">
-                <div><div className="panel-kicker">MISE À JOUR AUTOMATIQUE</div><h3>{updateResult.updated ? "Documentation actualisée" : "Documentation déjà à jour"}</h3></div>
+                <div><div className="panel-kicker">MISE Ã€ JOUR AUTOMATIQUE</div><h3>{updateResult.updated ? "Documentation actualisÃ©e" : "Documentation dÃ©jÃ  Ã  jour"}</h3></div>
                 <span>{updateResult.changes?.total_changes ?? 0} changement(s)</span>
               </div>
               <div className="stats-grid">
-                <div className="stat-card"><span>Ajoutés</span><strong>{updateResult.changes?.added?.length ?? 0}</strong><small>Fichiers détectés</small></div>
-                <div className="stat-card"><span>Modifiés</span><strong>{updateResult.changes?.modified?.length ?? 0}</strong><small>Fichiers détectés</small></div>
-                <div className="stat-card"><span>Supprimés</span><strong>{updateResult.changes?.deleted?.length ?? 0}</strong><small>Fichiers détectés</small></div>
+                <div className="stat-card"><span>AjoutÃ©s</span><strong>{updateResult.changes?.added?.length ?? 0}</strong><small>Fichiers dÃ©tectÃ©s</small></div>
+                <div className="stat-card"><span>ModifiÃ©s</span><strong>{updateResult.changes?.modified?.length ?? 0}</strong><small>Fichiers dÃ©tectÃ©s</small></div>
+                <div className="stat-card"><span>SupprimÃ©s</span><strong>{updateResult.changes?.deleted?.length ?? 0}</strong><small>Fichiers dÃ©tectÃ©s</small></div>
               </div>
               {(updateResult.generated_files || []).length > 0 && <div className="table-wrap">
-                <h4>Documents générés</h4>
-                <table><tbody>{updateResult.generated_files.map(path => <tr key={path}><td className="route-path">{path}</td><td><span className="generated"><Icon name="check" /> GÉNÉRÉ</span></td></tr>)}</tbody></table>
+                <h4>Documents gÃ©nÃ©rÃ©s</h4>
+                <table><tbody>{updateResult.generated_files.map(path => <tr key={path}><td className="route-path">{path}</td><td><span className="generated"><Icon name="check" /> GÃ‰NÃ‰RÃ‰</span></td></tr>)}</tbody></table>
               </div>}
             </div>}
             <div className="deliverables">
-              <div className="deliverable-row"><span className="deliverable-icon mint"><Icon name="file" /></span><div className="deliverable-info"><strong>README_GENERATED.md</strong><small>{artifacts.readme?.readme_path || "En attente de génération"}</small></div>{artifacts.readme ? <button className="download-btn" onClick={() => downloadFile("/api/download-readme", "README_GENERATED.md", "text")} disabled={busy}><Icon name="download" /> Télécharger</button> : <span className="pending">EN ATTENTE</span>}</div>
-              <div className="deliverable-row"><span className="deliverable-icon amber"><Icon name="code" /></span><div className="deliverable-info"><strong>API_DOCUMENTATION.md</strong><small>{artifacts.apiDocs?.documentation_path || "En attente de génération"}</small></div>{artifacts.apiDocs ? <span className="generated"><Icon name="check" /> GÉNÉRÉ</span> : <span className="pending">EN ATTENTE</span>}</div>
-              <div className="deliverable-row"><span className="deliverable-icon rose"><Icon name="pdf" /></span><div className="deliverable-info"><strong>RAPPORT_DOCUGENIUS.pdf</strong><small>{artifacts.pdf?.report_path || "En attente de génération"}</small></div>{artifacts.pdf ? <button className="download-btn" onClick={() => downloadFile("/api/download-report", "RAPPORT_DOCUGENIUS.pdf", "pdf")} disabled={busy}><Icon name="download" /> Télécharger</button> : <span className="pending">EN ATTENTE</span>}</div>
-              <div className="deliverable-row"><span className="deliverable-icon amber"><Icon name="code" /></span><div className="deliverable-info"><strong>ARCHITECTURE.md</strong><small>{artifacts.architecture?.documentation_path || "En attente de génération"}</small></div>{artifacts.architecture ? <span className="generated"><Icon name="check" /> GÉNÉRÉ</span> : <span className="pending">EN ATTENTE</span>}</div>
+              <div className="deliverable-row"><span className="deliverable-icon mint"><Icon name="file" /></span><div className="deliverable-info"><strong>README_GENERATED.md</strong><small>{artifacts.readme?.readme_path || "En attente de gÃ©nÃ©ration"}</small></div>{artifacts.readme ? <button className="download-btn" onClick={() => downloadFile("/api/download-readme", "README_GENERATED.md", "text")} disabled={busy}><Icon name="download" /> TÃ©lÃ©charger</button> : <span className="pending">EN ATTENTE</span>}</div>
+              <div className="deliverable-row"><span className="deliverable-icon amber"><Icon name="code" /></span><div className="deliverable-info"><strong>API_DOCUMENTATION.md</strong><small>{artifacts.apiDocs?.documentation_path || "En attente de gÃ©nÃ©ration"}</small></div>{artifacts.apiDocs ? <span className="generated"><Icon name="check" /> GÃ‰NÃ‰RÃ‰</span> : <span className="pending">EN ATTENTE</span>}</div>
+              <div className="deliverable-row"><span className="deliverable-icon rose"><Icon name="pdf" /></span><div className="deliverable-info"><strong>RAPPORT_DOCUGENIUS.pdf</strong><small>{artifacts.pdf?.report_path || "En attente de gÃ©nÃ©ration"}</small></div>{artifacts.pdf ? <button className="download-btn" onClick={() => downloadFile("/api/download-report", "RAPPORT_DOCUGENIUS.pdf", "pdf")} disabled={busy}><Icon name="download" /> TÃ©lÃ©charger</button> : <span className="pending">EN ATTENTE</span>}</div>
+              <div className="deliverable-row"><span className="deliverable-icon amber"><Icon name="code" /></span><div className="deliverable-info"><strong>ARCHITECTURE.md</strong><small>{artifacts.architecture?.documentation_path || "En attente de gÃ©nÃ©ration"}</small></div>{artifacts.architecture ? <span className="generated"><Icon name="check" /> GÃ‰NÃ‰RÃ‰</span> : <span className="pending">EN ATTENTE</span>}</div>
             </div>
-            {routes.length > 0 && <div className="routes-section"><div className="routes-heading"><div><div className="panel-kicker">API SCANNER</div><h3>Endpoints détectés</h3></div><span>{routes.length} routes</span></div><div className="table-wrap"><table><thead><tr><th>MÉTHODE</th><th>CHEMIN</th><th>FONCTION</th><th>LIGNE</th></tr></thead><tbody>{routes.map((r, i) => <tr key={`${r.method}-${r.path}-${i}`}><td><span className={`method method-${String(r.method).toLowerCase()}`}>{r.method}</span></td><td className="route-path">{r.path}</td><td>{r.function}</td><td>{r.line ?? "—"}</td></tr>)}</tbody></table></div></div>}
+            {routes.length > 0 && <div className="routes-section"><div className="routes-heading"><div><div className="panel-kicker">API SCANNER</div><h3>Endpoints dÃ©tectÃ©s</h3></div><span>{routes.length} routes</span></div><div className="table-wrap"><table><thead><tr><th>MÃ‰THODE</th><th>CHEMIN</th><th>FONCTION</th><th>LIGNE</th></tr></thead><tbody>{routes.map((r, i) => <tr key={`${r.method}-${r.path}-${i}`}><td><span className={`method method-${String(r.method).toLowerCase()}`}>{r.method}</span></td><td className="route-path">{r.path}</td><td>{r.function}</td><td>{r.line ?? "â€”"}</td></tr>)}</tbody></table></div></div>}
           </section>
         </div>
       </section>
-      <footer className="footer"><span>DOCUGENIUS AI</span><span>Documentation logicielle automatisée</span><span>© 2026</span></footer>
+      <footer className="footer"><span>DOCUGENIUS AI</span><span>Documentation logicielle automatisÃ©e</span><span>Â© 2026</span></footer>
     </main>
   </div>;
 }
+
+
+
+
+
+
