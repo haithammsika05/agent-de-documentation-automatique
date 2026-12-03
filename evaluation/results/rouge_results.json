@@ -1,0 +1,176 @@
+{
+  "dataset": "D5_test (docstring_generation)",
+  "num_samples": 30,
+  "configurations": {
+    "deterministic_ast": {
+      "available": true,
+      "metrics": {
+        "count": 30,
+        "precision": 0.1251,
+        "recall": 0.1042,
+        "f1": 0.1047
+      }
+    },
+    "ollama_qwen2.5_3b": {
+      "available": true,
+      "metrics": {
+        "count": 30,
+        "precision": 0.0549,
+        "recall": 0.111,
+        "f1": 0.0684
+      }
+    }
+  },
+  "samples_meta": [
+    {
+      "id": "d5_0001",
+      "repo": "pallets/itsdangerous",
+      "symbol": "base64_encode"
+    },
+    {
+      "id": "d5_0002",
+      "repo": "pallets/itsdangerous",
+      "symbol": "base64_decode"
+    },
+    {
+      "id": "d5_0003",
+      "repo": "pallets/itsdangerous",
+      "symbol": "is_text_serializer"
+    },
+    {
+      "id": "d5_0004",
+      "repo": "pallets/itsdangerous",
+      "symbol": "secret_key"
+    },
+    {
+      "id": "d5_0005",
+      "repo": "pallets/itsdangerous",
+      "symbol": "load_payload"
+    },
+    {
+      "id": "d5_0006",
+      "repo": "pallets/itsdangerous",
+      "symbol": "dump_payload"
+    },
+    {
+      "id": "d5_0007",
+      "repo": "pallets/itsdangerous",
+      "symbol": "make_signer"
+    },
+    {
+      "id": "d5_0008",
+      "repo": "pallets/itsdangerous",
+      "symbol": "iter_unsigners"
+    },
+    {
+      "id": "d5_0009",
+      "repo": "pallets/itsdangerous",
+      "symbol": "dumps"
+    },
+    {
+      "id": "d5_0010",
+      "repo": "pallets/itsdangerous",
+      "symbol": "dump"
+    },
+    {
+      "id": "d5_0011",
+      "repo": "encode/uvicorn",
+      "symbol": "get_subprocess"
+    },
+    {
+      "id": "d5_0012",
+      "repo": "encode/uvicorn",
+      "symbol": "subprocess_started"
+    },
+    {
+      "id": "d5_0013",
+      "repo": "encode/uvicorn",
+      "symbol": "load_app"
+    },
+    {
+      "id": "d5_0014",
+      "repo": "encode/uvicorn",
+      "symbol": "message_with_placeholders"
+    },
+    {
+      "id": "d5_0015",
+      "repo": "encode/uvicorn",
+      "symbol": "get_trusted_client_address"
+    },
+    {
+      "id": "d5_0016",
+      "repo": "encode/uvicorn",
+      "symbol": "build_environ"
+    },
+    {
+      "id": "d5_0017",
+      "repo": "encode/uvicorn",
+      "symbol": "shutdown"
+    },
+    {
+      "id": "d5_0018",
+      "repo": "encode/uvicorn",
+      "symbol": "pause_writing"
+    },
+    {
+      "id": "d5_0019",
+      "repo": "encode/uvicorn",
+      "symbol": "resume_writing"
+    },
+    {
+      "id": "d5_0020",
+      "repo": "encode/uvicorn",
+      "symbol": "timeout_keep_alive_handler"
+    },
+    {
+      "id": "d5_0021",
+      "repo": "tiangolo/sqlmodel",
+      "symbol": "generate_readme"
+    },
+    {
+      "id": "d5_0022",
+      "repo": "tiangolo/sqlmodel",
+      "symbol": "verify_readme"
+    },
+    {
+      "id": "d5_0023",
+      "repo": "tiangolo/sqlmodel",
+      "symbol": "live"
+    },
+    {
+      "id": "d5_0024",
+      "repo": "tiangolo/sqlmodel",
+      "symbol": "serve"
+    },
+    {
+      "id": "d5_0025",
+      "repo": "tiangolo/sqlmodel",
+      "symbol": "Default"
+    },
+    {
+      "id": "d5_0026",
+      "repo": "tiangolo/sqlmodel",
+      "symbol": "execute"
+    },
+    {
+      "id": "d5_0027",
+      "repo": "tiangolo/sqlmodel",
+      "symbol": "execute"
+    },
+    {
+      "id": "d5_0028",
+      "repo": "tiangolo/sqlmodel",
+      "symbol": "query"
+    },
+    {
+      "id": "d5_0029",
+      "repo": "tiangolo/sqlmodel",
+      "symbol": "where"
+    },
+    {
+      "id": "d5_0030",
+      "repo": "tiangolo/sqlmodel",
+      "symbol": "having"
+    }
+  ]
+}
