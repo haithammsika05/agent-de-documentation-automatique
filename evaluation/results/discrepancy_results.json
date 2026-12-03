@@ -1,0 +1,79 @@
+{
+  "dataset": "D5_test (discrepancy_detection)",
+  "num_samples": 12,
+  "backend_detector": "backend/app/detector/diff_detector.py",
+  "metrics": {
+    "accuracy": 0.5,
+    "macro_avg": {
+      "precision": 0.3333,
+      "recall": 0.5,
+      "f1": 0.375
+    },
+    "weighted_avg": {
+      "precision": 0.3333,
+      "recall": 0.5,
+      "f1": 0.375
+    },
+    "per_class": {
+      "coherent": {
+        "precision": 0.3333,
+        "recall": 1.0,
+        "f1": 0.5,
+        "support": 3
+      },
+      "missing": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 3
+      },
+      "obsolete": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 3
+      },
+      "incorrect": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 3
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "coherent",
+        "missing",
+        "obsolete",
+        "incorrect"
+      ],
+      "matrix": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          3,
+          0,
+          0
+        ],
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  "observations": "Le détecteur backend actuel gère `missing` (absence de docstring) mais ne classe pas `obsolete` (signature modifiée) ni `incorrect` (contradiction sémantique), comme relevé dans `docs/rapport_audit_partie1.md`."
+}
