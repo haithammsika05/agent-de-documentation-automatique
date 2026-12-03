@@ -1,0 +1,28 @@
+# Environnements virtuels Python
+.venv/
+venv/
+env/
+ENV/
+
+# Cache Python et bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Fichiers d'environnement et secrets (ne jamais commiter)
+.env
+*.env.local
+*.pem
+*.key
+
+# Fichiers temporaires et OS
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
+uploads/

@@ -1,0 +1,43 @@
+{
+  "projects_evaluated": 4,
+  "average_coverage_before_pct": 59.85,
+  "average_coverage_after_pct": 100.0,
+  "projects": [
+    {
+      "project_name": "sample_python_project",
+      "python_files": 6,
+      "total_documentable_elements": 13,
+      "documented_before": 13,
+      "documented_after_autodoc": 13,
+      "coverage_before_pct": 100.0,
+      "coverage_after_pct": 100.0
+    },
+    {
+      "project_name": "itsdangerous",
+      "python_files": 5,
+      "total_documentable_elements": 11,
+      "documented_before": 8,
+      "documented_after_autodoc": 11,
+      "coverage_before_pct": 72.73,
+      "coverage_after_pct": 100.0
+    },
+    {
+      "project_name": "uvicorn",
+      "python_files": 5,
+      "total_documentable_elements": 3,
+      "documented_before": 2,
+      "documented_after_autodoc": 3,
+      "coverage_before_pct": 66.67,
+      "coverage_after_pct": 100.0
+    },
+    {
+      "project_name": "sqlmodel",
+      "python_files": 5,
+      "total_documentable_elements": 5,
+      "documented_before": 0,
+      "documented_after_autodoc": 5,
+      "coverage_before_pct": 0.0,
+      "coverage_after_pct": 100.0
+    }
+  ]
+}
