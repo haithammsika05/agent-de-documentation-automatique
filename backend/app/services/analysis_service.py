@@ -180,4 +180,4 @@ class AnalysisService:
             rag = ProjectRAG()
             rag.index_project(project_path, scan_result["files"])
             self.rags[project_id] = rag
-        return self.rags[project_id].ask(question)
+        return self.rags[project_id].ask(question, agent=LLMAgent())
