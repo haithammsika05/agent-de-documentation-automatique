@@ -92,14 +92,16 @@ Les dépôts sans licence permissive vérifiée sont systématiquement rejetés 
 ## 5. Méthodes de nettoyage et prévention des fuites
 
 Le pipeline reproductible dans `dataset/scripts/` applique les contrôles suivants :
-1. **Analyse statique sans exécution (`collect_data.py`) :** extraction via `ast.parse` uniquement (aucun import ni exécution de code tiers).
-2. **Nettoyage et normalisation (`clean_data.py`) :**
+1. **Configuration centralisée (`dataset/repos.yaml`) :** liste versionnée des 15 dépôts open source avec licence permissive vérifiée (`MIT`, `BSD-3-Clause`, `Apache-2.0`) et split assigné par dépôt.
+2. **Analyse statique sans exécution (`collect_data.py`) :** extraction via `ast.parse` et `tree-sitter` (aucun import ni exécution de code tiers).
+3. **Nettoyage et normalisation (`clean_data.py`) :**
    - Normalisation des fins de ligne (`\n`), suppression des caractères nuls (`\x00`) et espaces de fin de ligne.
-   - Filtrage strict de la liste blanche de licences et vérification de tous les champs obligatoires.
+   - Filtrage strict de la liste blanche de licences, détection et rejet du **code minifié** (`is_minified_code`), anonymisation des **données personnelles (PII)** (`[EMAIL_REDACTED]`, `[IP_REDACTED]`, `[PHONE_REDACTED]`).
    - Détection et neutralisation (`[REDACTED]`) des secrets/clés API (`sk-`, `ghp_`, `AKIA`, `Bearer`, clés privées, variables sensibles).
-   - Déduplication par signature sémantique SHA-256 et identifiant unique (`4` doublons retirés dans D3, `2` dans D5 lors de l'exécution).
-3. **Découpage par projet (`split_dataset.py`) :** séparation stricte par dépôt (`repo`) pour garantir **zéro chevauchement** entre `train`, `validation` et `test` (vérifié automatiquement dans `validate_data.py`).
-4. **Isolation du jeu de test D5 :** `D5` provient exclusivement des dépôts réservés au split `test` (`pallets/itsdangerous`, `encode/uvicorn`, `tiangolo/sqlmodel`).
+   - Déduplication par signature sémantique SHA-256 et identifiant unique.
+4. **Génération SFT & filtre qualité (`generate_instruction_pairs.py`) :** création des paires `(instruction, input, output)` à partir des faits AST (avec support optionnel d'un modèle Ollama « professeur »), validation OpenAPI 3 stricte (`openapi-spec-validator`) et vérification que les symboles cités existent dans le code avant export dans `dataset/sft/{train,validation,test}.jsonl`.
+5. **Découpage par projet (`split_dataset.py`) :** séparation stricte par dépôt (`repo`) pour garantir **zéro chevauchement** entre `train`, `validation` et `test` (vérifié automatiquement dans `validate_data.py`).
+6. **Isolation du jeu de test D5 :** `D5` provient exclusivement des dépôts réservés au split `test` (`pallets/itsdangerous`, `encode/uvicorn`, `tiangolo/sqlmodel`).
 
 ---
 
