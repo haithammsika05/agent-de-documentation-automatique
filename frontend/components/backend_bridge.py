@@ -34,8 +34,17 @@ def import_local(base_url: str, local_path: str) -> dict[str, Any]:
     return _get_client(base_url).import_local(local_path=local_path)
 
 
-def analyze_project(base_url: str, project_id: str) -> dict[str, Any]:
-    return _get_client(base_url).analyze_project(project_id=project_id)
+def analyze_project(
+    base_url: str,
+    project_id: str,
+    incremental: bool = False,
+    git_base_ref: str | None = None,
+) -> dict[str, Any]:
+    return _get_client(base_url).analyze_project(
+        project_id=project_id,
+        incremental=incremental,
+        git_base_ref=git_base_ref,
+    )
 
 
 def get_project_info(base_url: str, project_id: str) -> dict[str, Any]:

@@ -95,7 +95,7 @@ else:
 
             st.dataframe(
                 filtered[["id", "type", "file", "element", "line", "description", "status"]],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
 

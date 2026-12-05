@@ -47,6 +47,7 @@ def init_session_state() -> None:
     """Initialise les clés de session Streamlit sans aucune donnée fictive."""
     defaults: dict[str, Any] = {
         "lang": "fr",
+        "theme": "light",
         "backend_url": get_default_backend_url(),
         "imported_projects": {},
         "current_project_id": None,

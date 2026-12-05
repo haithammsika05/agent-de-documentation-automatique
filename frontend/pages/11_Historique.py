@@ -12,10 +12,11 @@ if str(ROOT_DIR) not in sys.path:
 import pandas as pd
 import streamlit as st
 
+from frontend.components.i18n import t
 from frontend.components.ui import render_hero, setup_page
 
-setup_page("Historique", icon="🕒")
-render_hero("Historique des analyses", "Consultez et filtrez les analyses réalisées durant la session.")
+setup_page("history_title", icon="🕒")
+render_hero(t("history_title"), "Consultez et filtrez les analyses réalisées durant la session.")
 
 history = st.session_state.get("analysis_history", [])
 if not history:
@@ -28,4 +29,4 @@ if search:
     mask = df.apply(lambda row: search.lower() in str(row.to_dict()).lower(), axis=1)
     df = df[mask]
 
-st.dataframe(df, use_container_width=True)
+st.dataframe(df, width="stretch")

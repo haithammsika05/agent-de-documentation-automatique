@@ -1,7 +1,8 @@
-"""Page 7 — Dataset : statistiques réelles D1..D5, graphiques et Data Card."""
+"""Page 7 — Dataset : génération SFT, statistiques réelles D1..D5, aperçu et téléchargement JSONL."""
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -14,6 +15,7 @@ import pandas as pd
 import streamlit as st
 
 from frontend.components.data_loader import (
+    DATASET_DIR,
     SUBDATASETS,
     load_data_card_markdown,
     load_dataset_statistics,
@@ -26,6 +28,36 @@ setup_page("dataset_title", icon="🗂️")
 render_hero(t("dataset_title"), t("app_subtitle"))
 
 lang = get_lang()
+
+# Section Génération & Validation du pipeline Dataset
+with st.expander(
+    "⚙️ Générer / Valider les paires SFT (`instruction`, `input`, `output`)"
+    if lang == "fr"
+    else "⚙️ Generate / Validate SFT Pairs (`instruction`, `input`, `output`)",
+    expanded=False,
+):
+    use_ollama = st.checkbox(
+        "Utiliser le modèle Ollama « professeur » si disponible"
+        if lang == "fr"
+        else "Use Ollama teacher model if available",
+        value=False,
+    )
+    if st.button("🚀 Générer les paires SFT & valider" if lang == "fr" else "🚀 Generate SFT & Validate"):
+        with st.spinner("Génération et filtrage qualité en cours..." if lang == "fr" else "Generating & filtering..."):
+            try:
+                from dataset.scripts.generate_instruction_pairs import generate_sft_dataset
+                from dataset.scripts.validate_data import validate_all_datasets
+
+                sft_res = generate_sft_dataset(dataset_dir=DATASET_DIR, use_ollama=use_ollama)
+                val_res = validate_all_datasets(DATASET_DIR, write_stats=True)
+                st.success(
+                    f"SFT généré : {sft_res.get('total_kept', 0)} paires conservées "
+                    f"(train={sft_res['splits']['train']}, val={sft_res['splits']['validation']}, test={sft_res['splits']['test']}) "
+                    f"• Validation : {val_res['valid']}"
+                )
+            except Exception as exc:
+                st.error(f"Erreur pipeline Dataset : {exc}")
+
 stats = load_dataset_statistics()
 
 if not stats:
@@ -76,12 +108,36 @@ else:
         plt.close(fig3)
 
     st.divider()
-    st.subheader("Aperçu des sous-datasets" if lang == "fr" else "Sub-dataset Preview")
+    st.subheader("Aperçu & Téléchargement JSONL" if lang == "fr" else "Preview & JSONL Download")
+
+    sft_dir = DATASET_DIR / "sft"
+    if sft_dir.is_dir():
+        st.markdown("**Jeux SFT (`instruction`, `input`, `output`) :**" if lang == "fr" else "**SFT Splits (`instruction`, `input`, `output`):**")
+        scols = st.columns(3)
+        for idx, split_name in enumerate(["train", "validation", "test"]):
+            fp = sft_dir / f"{split_name}.jsonl"
+            if fp.is_file():
+                scols[idx].download_button(
+                    f"⬇️ SFT {split_name}.jsonl",
+                    data=fp.read_bytes(),
+                    file_name=f"sft_{split_name}.jsonl",
+                    mime="application/jsonl",
+                )
+
     selected_ds = st.selectbox("Sous-dataset" if lang == "fr" else "Sub-dataset", options=list(SUBDATASETS.keys()))
+    ds_path = SUBDATASETS.get(selected_ds)
+    if ds_path and ds_path.is_file():
+        st.download_button(
+            f"⬇️ Télécharger {ds_path.name}" if lang == "fr" else f"⬇️ Download {ds_path.name}",
+            data=ds_path.read_bytes(),
+            file_name=ds_path.name,
+            mime="application/jsonl",
+        )
+
     rows = load_subdataset_rows(selected_ds, limit=50)
     if rows:
         preview_cols = [c for c in ["id", "repo", "license", "language", "framework", "symbol", "endpoint_path", "label", "split", "is_synthetic"] if c in rows[0]]
-        st.dataframe(pd.DataFrame(rows)[preview_cols], use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(rows)[preview_cols], width="stretch", hide_index=True)
 
     with st.expander("📘 Data Card (`dataset/data_card.md`)"):
         st.markdown(load_data_card_markdown())
