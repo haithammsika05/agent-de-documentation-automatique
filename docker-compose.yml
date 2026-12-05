@@ -7,20 +7,44 @@ services:
       - "8000:8000"
     env_file:
       - ./backend/.env.example
+    environment:
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./backend/output:/app/output
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   frontend:
-    image: python:3.11-slim
-    working_dir: /app/frontend
-    command: >
-      sh -c "pip install --no-cache-dir -r requirements.txt &&
-             streamlit run app.py --server.port=8501 --server.address=0.0.0.0"
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
     ports:
       - "8501:8501"
     environment:
       - BACKEND_URL=http://backend:8000
+      - PYTHONPATH=/app
     volumes:
       - ./frontend:/app/frontend
+      - ./dataset:/app/dataset
+      - ./evaluation:/app/evaluation
+      - ./training:/app/training
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
+volumes:
+  ollama_data:
