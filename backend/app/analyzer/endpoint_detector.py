@@ -5,6 +5,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from app.analyzer.ts_analyzer import extract_js_ts_endpoints
+
 FASTAPI_METHODS = {"get", "post", "put", "delete", "patch", "options", "head"}
 PATH_PARAM_PATTERN = re.compile(r"\{([^}:]+)(?::[^}]+)?\}|<(?:\w+:)?(\w+)>")
 
@@ -134,8 +136,12 @@ def detect_endpoints_in_source(
     return endpoints
 
 
-def detect_project_endpoints(project_path: str | Path, python_files: list[str]) -> dict[str, Any]:
-    """Détecte tous les endpoints API dans les fichiers Python d'un projet."""
+def detect_project_endpoints(
+    project_path: str | Path,
+    python_files: list[str],
+    js_ts_files: list[str] | None = None,
+) -> dict[str, Any]:
+    """Détecte tous les endpoints API dans les fichiers Python et JS/TS d'un projet."""
     root = Path(project_path).expanduser().resolve()
     all_endpoints: list[dict[str, Any]] = []
 
@@ -146,6 +152,14 @@ def detect_project_endpoints(project_path: str | Path, python_files: list[str]) 
         except (OSError, UnicodeDecodeError):
             continue
         all_endpoints.extend(detect_endpoints_in_source(source, rel_file))
+
+    for rel_file in js_ts_files or []:
+        file_path = root / rel_file
+        try:
+            source = file_path.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError):
+            continue
+        all_endpoints.extend(extract_js_ts_endpoints(source, rel_file))
 
     return {
         "project_name": root.name,
