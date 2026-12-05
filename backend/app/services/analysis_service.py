@@ -102,11 +102,20 @@ class AnalysisService:
         # 1. Parcours de l'arborescence
         scan_result = scan_project(project_path)
         scan_result["project_name"] = effective_name
-        # 2. Extraction AST
-        extracted_code = extract_project_code(project_path, scan_result["python_files"])
+        js_ts_files = scan_result.get("js_ts_files", [])
+        # 2. Extraction AST (Python + JS/TS via tree-sitter)
+        extracted_code = extract_project_code(
+            project_path,
+            scan_result["python_files"],
+            js_ts_files=js_ts_files,
+        )
         extracted_code["project_name"] = effective_name
         # 3. Détection des endpoints
-        endpoints_result = detect_project_endpoints(project_path, scan_result["python_files"])
+        endpoints_result = detect_project_endpoints(
+            project_path,
+            scan_result["python_files"],
+            js_ts_files=js_ts_files,
+        )
         endpoints_result["project_name"] = effective_name
         # 4. Détection des écarts
         discrepancies = detect_discrepancies(project_path, extracted_code, endpoints_result)
@@ -143,7 +152,7 @@ class AnalysisService:
             "status": "completed",
             "processing_time_sec": duration_sec,
             "statistics": {
-                "files_analyzed": scan_result["python_files_count"],
+                "files_analyzed": scan_result["python_files_count"] + scan_result.get("js_ts_files_count", 0),
                 "functions": extracted_code["total_functions"],
                 "classes": extracted_code["total_classes"],
                 "endpoints": endpoints_result["total_endpoints"],
