@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
+
+os.environ.setdefault("MPLBACKEND", "Agg")
 
 import streamlit as st
 import streamlit.components.v1 as components

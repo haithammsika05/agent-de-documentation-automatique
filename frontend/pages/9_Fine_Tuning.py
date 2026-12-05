@@ -42,11 +42,14 @@ c4.metric("Statut entraînement", "Adaptateur prêt" if has_lora else "Prêt pou
 try:
     from training.train_lora import detect_training_environment
 
-    env = detect_training_environment()
+    env = detect_training_environment(probe_cuda=False)
     st.info(
-        f"Environnement détecté — CUDA: `{env['cuda_available']}` • "
+        f"Bibliothèques détectées — PyTorch: `{env.get('torch')}` • "
         f"Unsloth: `{env['unsloth']}` • PEFT: `{env['peft']}` • TRL: `{env['trl']}`"
     )
+    if st.button("🔍 Vérifier disponibilité GPU / CUDA"):
+        cuda_env = detect_training_environment(probe_cuda=True)
+        st.write(cuda_env)
 except Exception:
     pass
 
