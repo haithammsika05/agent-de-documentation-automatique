@@ -32,4 +32,6 @@ backend/output/*
 !backend/output/.gitkeep
 frontend/assets/analysis_history.json
 .cache_clones/
+training/outputs/
+*.gguf
 
