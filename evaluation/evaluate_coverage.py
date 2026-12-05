@@ -60,7 +60,8 @@ def evaluate_project_coverage(project_dir: Path, project_name: str) -> dict[str,
     openapi_paths = openapi_spec.get("paths", {})
     for ep in endpoints_res.get("endpoints", []):
         total_elements += 1
-        if ep.get("docstring"):
+        doc = ep.get("docstring")
+        if doc and doc != "unknown":
             initially_documented += 1
         path_entry = openapi_paths.get(ep["path"], {})
         if ep["method"].lower() in path_entry:

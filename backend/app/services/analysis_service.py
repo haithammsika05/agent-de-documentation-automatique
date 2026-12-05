@@ -26,17 +26,67 @@ class AnalysisService:
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.projects: dict[str, dict[str, Any]] = {}
         self.rags: dict[str, ProjectRAG] = {}
+        self._load_persisted_projects()
 
-    def register_project(self, project_id: str, project_path: Path, source_type: str) -> dict[str, Any]:
+    def _save_metadata(self, project_id: str, record: dict[str, Any]) -> None:
+        """Persiste les métadonnées du projet sur disque (hors contenu volumineux)."""
+        proj_out = self.output_dir / project_id
+        proj_out.mkdir(parents=True, exist_ok=True)
+        meta = {k: v for k, v in record.items() if k not in {"documentation_content", "discrepancies"}}
+        (proj_out / "metadata.json").write_text(
+            json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+
+    def _load_persisted_projects(self) -> None:
+        """Recharge les projets déjà analysés/importés depuis `output/*/metadata.json`."""
+        for entry in sorted(self.output_dir.iterdir()):
+            if not entry.is_dir() or entry.name.startswith("_"):
+                continue
+            meta_file = entry / "metadata.json"
+            if not meta_file.is_file():
+                continue
+            try:
+                record = json.loads(meta_file.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            pid = str(record.get("project_id") or entry.name)
+
+            doc_files = {
+                "readme": entry / "README.md",
+                "modules": entry / "modules.md",
+                "openapi_yaml": entry / "openapi.yaml",
+                "openapi_json": entry / "openapi.json",
+                "architecture": entry / "architecture.md",
+            }
+            if all(p.is_file() for p in doc_files.values()):
+                record["documentation_content"] = {
+                    k: p.read_text(encoding="utf-8") for k, p in doc_files.items()
+                }
+            disc_file = entry / "discrepancies.json"
+            if disc_file.is_file():
+                try:
+                    record["discrepancies"] = json.loads(disc_file.read_text(encoding="utf-8"))
+                except Exception:
+                    record["discrepancies"] = []
+            self.projects[pid] = record
+
+    def register_project(
+        self,
+        project_id: str,
+        project_path: Path,
+        source_type: str,
+        project_name: str | None = None,
+    ) -> dict[str, Any]:
         """Enregistre un projet importé avant son analyse."""
         record = {
             "project_id": project_id,
-            "project_name": project_path.name,
+            "project_name": project_name or project_path.name,
             "project_path": str(project_path),
             "source_type": source_type,
             "status": "imported",
         }
         self.projects[project_id] = record
+        self._save_metadata(project_id, record)
         return record
 
     def analyze_project(self, project_id: str) -> dict[str, Any]:
@@ -47,20 +97,24 @@ class AnalysisService:
         start_time = time.perf_counter()
         project_record = self.projects[project_id]
         project_path = Path(project_record["project_path"])
+        effective_name = project_record.get("project_name") or project_path.name
 
         # 1. Parcours de l'arborescence
         scan_result = scan_project(project_path)
+        scan_result["project_name"] = effective_name
         # 2. Extraction AST
         extracted_code = extract_project_code(project_path, scan_result["python_files"])
+        extracted_code["project_name"] = effective_name
         # 3. Détection des endpoints
         endpoints_result = detect_project_endpoints(project_path, scan_result["python_files"])
+        endpoints_result["project_name"] = effective_name
         # 4. Détection des écarts
         discrepancies = detect_discrepancies(project_path, extracted_code, endpoints_result)
         # 5. Génération des documents
         agent = LLMAgent()
         modules_md = generate_modules_markdown(extracted_code, agent=agent)
         readme_md = generate_readme(scan_result, extracted_code, endpoints_result)
-        openapi_spec = generate_openapi_spec(scan_result["project_name"], endpoints_result)
+        openapi_spec = generate_openapi_spec(effective_name, endpoints_result)
         openapi_json, openapi_yaml = export_openapi_formats(openapi_spec)
         architecture_md = generate_architecture_doc(scan_result, extracted_code, endpoints_result)
 
@@ -85,7 +139,7 @@ class AnalysisService:
 
         result = {
             "project_id": project_id,
-            "project_name": scan_result["project_name"],
+            "project_name": effective_name,
             "status": "completed",
             "processing_time_sec": duration_sec,
             "statistics": {
@@ -110,10 +164,20 @@ class AnalysisService:
             "discrepancies": discrepancies,
         }
         self.projects[project_id].update(result)
+        self._save_metadata(project_id, self.projects[project_id])
         return result
 
     def ask_project(self, project_id: str, question: str) -> dict[str, Any]:
-        """Pose une question sur le projet via le système RAG."""
+        """Pose une question sur le projet via le système RAG (réindexe au besoin après redémarrage)."""
         if project_id not in self.rags:
-            raise KeyError(f"Le projet `{project_id}` n'a pas encore été analysé.")
+            proj = self.projects.get(project_id)
+            if not proj or proj.get("status") != "completed":
+                raise KeyError(f"Le projet `{project_id}` n'a pas encore été analysé.")
+            project_path = Path(proj["project_path"])
+            if not project_path.is_dir():
+                raise KeyError(f"Les sources du projet `{project_id}` ne sont plus accessibles.")
+            scan_result = scan_project(project_path)
+            rag = ProjectRAG()
+            rag.index_project(project_path, scan_result["files"])
+            self.rags[project_id] = rag
         return self.rags[project_id].ask(question)
