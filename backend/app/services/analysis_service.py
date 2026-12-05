@@ -5,15 +5,23 @@ import time
 from pathlib import Path
 from typing import Any
 
+from app.analyzer.ast_analyzer import analyze_python_file
 from app.analyzer.code_extractor import extract_project_code
-from app.analyzer.endpoint_detector import detect_project_endpoints
+from app.analyzer.endpoint_detector import (
+    _extract_pydantic_models,
+    detect_endpoints_in_source,
+    detect_project_endpoints,
+)
 from app.analyzer.file_scanner import scan_project
+from app.analyzer.ts_analyzer import analyze_js_ts_file, extract_js_ts_endpoints
 from app.detector.diff_detector import detect_discrepancies
 from app.generator.architecture_generator import generate_architecture_doc
 from app.generator.llm_agent import LLMAgent
 from app.generator.markdown_generator import generate_modules_markdown
 from app.generator.openapi_generator import export_openapi_formats, generate_openapi_spec
 from app.generator.readme_generator import compute_readme_diff, generate_readme
+from app.incremental.change_detector import detect_file_changes, detect_git_diff_changes
+from app.incremental.file_hasher import compute_project_hashes
 from app.rag.retriever import ProjectRAG
 
 
@@ -98,8 +106,178 @@ class AnalysisService:
         self._save_metadata(project_id, record)
         return record
 
-    def analyze_project(self, project_id: str) -> dict[str, Any]:
-        """Exécute le pipeline complet d'analyse et de génération documentaire."""
+    def _extract_incremental(
+        self,
+        project_path: Path,
+        proj_out: Path,
+        scan_result: dict[str, Any],
+        incremental: bool,
+        git_base_ref: str | None,
+    ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+        """Exécute l'extraction complète ou incrémentale (git diff / SHA-256) des fichiers modifiés."""
+        import ast as _ast
+
+        python_files = scan_result["python_files"]
+        js_ts_files = scan_result.get("js_ts_files", [])
+        all_source_files = python_files + js_ts_files
+        current_hashes = compute_project_hashes(project_path, all_source_files)
+        cache_path = proj_out / "incremental_cache.json"
+
+        cache_data: dict[str, Any] = {}
+        if incremental and cache_path.is_file():
+            try:
+                cache_data = json.loads(cache_path.read_text(encoding="utf-8"))
+            except Exception:
+                cache_data = {}
+
+        if incremental and cache_data.get("modules_by_file"):
+            strategy = "sha256"
+            changes: dict[str, list[str]] | None = None
+            if git_base_ref:
+                git_res = detect_git_diff_changes(project_path, base_ref=git_base_ref)
+                if git_res is not None:
+                    strategy = f"git_diff:{git_base_ref}"
+                    changes = {
+                        "added": [f for f in git_res["added"] if f in all_source_files],
+                        "modified": [f for f in git_res["modified"] if f in all_source_files],
+                        "deleted": git_res["deleted"],
+                    }
+            if changes is None:
+                changes = detect_file_changes(cache_data.get("hashes", {}), current_hashes)
+
+            changed_set = set(changes["added"]) | set(changes["modified"])
+            deleted_set = set(changes["deleted"])
+
+            modules_by_file: dict[str, dict[str, Any]] = {
+                k: v for k, v in cache_data.get("modules_by_file", {}).items() if k not in deleted_set and k in all_source_files
+            }
+            endpoints_by_file: dict[str, list[dict[str, Any]]] = {
+                k: v for k, v in cache_data.get("endpoints_by_file", {}).items() if k not in deleted_set and k in all_source_files
+            }
+            schemas_by_file: dict[str, dict[str, Any]] = {
+                k: v for k, v in cache_data.get("schemas_by_file", {}).items() if k not in deleted_set and k in all_source_files
+            }
+
+            # Re-extraire uniquement les fichiers ajoutés ou modifiés
+            py_set = set(python_files)
+            for rel_file in sorted(changed_set):
+                full_file = project_path / rel_file
+                if rel_file in py_set:
+                    modules_by_file[rel_file] = analyze_python_file(full_file, root_path=project_path)
+                    try:
+                        src = full_file.read_text(encoding="utf-8-sig")
+                        schemas_by_file[rel_file] = _extract_pydantic_models(_ast.parse(src))
+                    except Exception:
+                        schemas_by_file[rel_file] = {}
+                else:
+                    modules_by_file[rel_file] = analyze_js_ts_file(full_file, root_path=project_path)
+                    schemas_by_file[rel_file] = {}
+
+            all_schemas: dict[str, dict[str, Any]] = {}
+            for sdict in schemas_by_file.values():
+                all_schemas.update(sdict)
+            known_model_names = set(all_schemas.keys())
+
+            for rel_file in sorted(changed_set):
+                full_file = project_path / rel_file
+                try:
+                    src = full_file.read_text(encoding="utf-8-sig")
+                except (OSError, UnicodeDecodeError):
+                    endpoints_by_file[rel_file] = []
+                    continue
+                if rel_file in py_set:
+                    endpoints_by_file[rel_file] = detect_endpoints_in_source(
+                        src, rel_file, pydantic_models=known_model_names
+                    )
+                else:
+                    endpoints_by_file[rel_file] = extract_js_ts_endpoints(src, rel_file)
+
+            ordered_modules = [modules_by_file[f] for f in all_source_files if f in modules_by_file]
+            ordered_endpoints = [
+                ep for f in all_source_files for ep in endpoints_by_file.get(f, [])
+            ]
+            all_deps = sorted({d for m in ordered_modules for d in m.get("dependencies", [])})
+            extracted_code = {
+                "project_name": scan_result["project_name"],
+                "modules_analyzed": len(ordered_modules),
+                "total_functions": sum(len(m.get("functions", [])) for m in ordered_modules),
+                "total_classes": sum(len(m.get("classes", [])) for m in ordered_modules),
+                "total_methods": sum(
+                    sum(len(c.get("methods", [])) for c in m.get("classes", []))
+                    for m in ordered_modules
+                ),
+                "total_comments": sum(len(m.get("comments", [])) for m in ordered_modules),
+                "dependencies": all_deps,
+                "modules": ordered_modules,
+            }
+            endpoints_result = {
+                "project_name": scan_result["project_name"],
+                "total_endpoints": len(ordered_endpoints),
+                "endpoints": ordered_endpoints,
+                "schemas": all_schemas,
+            }
+            inc_meta = {
+                "enabled": True,
+                "strategy": strategy,
+                "added": changes["added"],
+                "modified": changes["modified"],
+                "deleted": changes["deleted"],
+                "reprocessed_files": len(changed_set),
+                "reused_files": len(ordered_modules) - len(changed_set),
+            }
+        else:
+            # Analyse complète et sauvegarde initiale du cache incrémental
+            git_res = detect_git_diff_changes(project_path, base_ref=git_base_ref) if (incremental and git_base_ref) else None
+            extracted_code = extract_project_code(project_path, python_files, js_ts_files=js_ts_files)
+            extracted_code["project_name"] = scan_result["project_name"]
+            endpoints_result = detect_project_endpoints(project_path, python_files, js_ts_files=js_ts_files)
+            endpoints_result["project_name"] = scan_result["project_name"]
+
+            modules_by_file = {m["file_path"]: m for m in extracted_code["modules"]}
+            endpoints_by_file = {f: [] for f in all_source_files}
+            for ep in endpoints_result["endpoints"]:
+                endpoints_by_file.setdefault(ep["file_path"], []).append(ep)
+            schemas_by_file = {}
+            for rel_file in python_files:
+                try:
+                    src = (project_path / rel_file).read_text(encoding="utf-8-sig")
+                    schemas_by_file[rel_file] = _extract_pydantic_models(_ast.parse(src))
+                except Exception:
+                    schemas_by_file[rel_file] = {}
+
+            inc_meta = {
+                "enabled": incremental,
+                "strategy": (f"git_diff:{git_base_ref}" if git_res is not None else "full_initial"),
+                "added": git_res["added"] if git_res else all_source_files,
+                "modified": git_res["modified"] if git_res else [],
+                "deleted": git_res["deleted"] if git_res else [],
+                "reprocessed_files": len(all_source_files),
+                "reused_files": 0,
+            }
+
+        proj_out.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(
+            json.dumps(
+                {
+                    "hashes": current_hashes,
+                    "modules_by_file": modules_by_file,
+                    "endpoints_by_file": endpoints_by_file,
+                    "schemas_by_file": schemas_by_file,
+                },
+                indent=2,
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        return extracted_code, endpoints_result, inc_meta
+
+    def analyze_project(
+        self,
+        project_id: str,
+        incremental: bool = False,
+        git_base_ref: str | None = None,
+    ) -> dict[str, Any]:
+        """Exécute le pipeline complet (ou incrémental) d'analyse et de génération documentaire."""
         if project_id not in self.projects:
             raise KeyError(f"Projet introuvable : {project_id}")
 
@@ -107,25 +285,15 @@ class AnalysisService:
         project_record = self.projects[project_id]
         project_path = Path(project_record["project_path"])
         effective_name = project_record.get("project_name") or project_path.name
+        proj_out = self.output_dir / project_id
 
         # 1. Parcours de l'arborescence
         scan_result = scan_project(project_path)
         scan_result["project_name"] = effective_name
-        js_ts_files = scan_result.get("js_ts_files", [])
-        # 2. Extraction AST (Python + JS/TS via tree-sitter)
-        extracted_code = extract_project_code(
-            project_path,
-            scan_result["python_files"],
-            js_ts_files=js_ts_files,
+        # 2 & 3. Extraction AST / tree-sitter + détection des endpoints (mode complet ou incrémental)
+        extracted_code, endpoints_result, inc_meta = self._extract_incremental(
+            project_path, proj_out, scan_result, incremental=incremental, git_base_ref=git_base_ref
         )
-        extracted_code["project_name"] = effective_name
-        # 3. Détection des endpoints
-        endpoints_result = detect_project_endpoints(
-            project_path,
-            scan_result["python_files"],
-            js_ts_files=js_ts_files,
-        )
-        endpoints_result["project_name"] = effective_name
         # 4. Détection des écarts et génération des documents
         agent = LLMAgent()
         discrepancies = detect_discrepancies(project_path, extracted_code, endpoints_result, agent=agent)
@@ -196,6 +364,7 @@ class AnalysisService:
                 "architecture": architecture_md,
             },
             "discrepancies": discrepancies,
+            "incremental": inc_meta,
         }
         self.projects[project_id].update(result)
         self._save_metadata(project_id, self.projects[project_id])

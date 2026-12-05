@@ -172,7 +172,11 @@ async def import_project(
 def analyze_project_endpoint(payload: AnalyzeProjectRequest) -> AnalyzeProjectResponse:
     """Exécute l'analyse AST, la détection d'endpoints, les écarts, les générateurs et le RAG."""
     try:
-        result = service.analyze_project(payload.project_id)
+        result = service.analyze_project(
+            payload.project_id,
+            incremental=payload.incremental,
+            git_base_ref=payload.git_base_ref,
+        )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return AnalyzeProjectResponse(**result)

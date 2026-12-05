@@ -33,6 +33,8 @@ class AnalyzeProjectRequest(BaseModel):
     """Requête pour lancer l'analyse d'un projet importé."""
 
     project_id: str
+    incremental: bool = False
+    git_base_ref: Optional[str] = None
 
 
 class ProjectStatistics(BaseModel):
@@ -63,6 +65,7 @@ class AnalyzeProjectResponse(BaseModel):
     statistics: ProjectStatistics
     documentation: DocumentationFiles
     discrepancies: list[dict[str, Any]] = Field(default_factory=list)
+    incremental: Optional[dict[str, Any]] = None
 
 
 class AskQuestionRequest(BaseModel):
