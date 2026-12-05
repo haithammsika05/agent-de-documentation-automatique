@@ -118,9 +118,8 @@ def run_discrepancy_evaluation(use_d5: bool = True) -> dict[str, Any]:
         "backend_detector": "backend/app/detector/diff_detector.py",
         "metrics": metrics,
         "observations": (
-            "Le détecteur backend actuel gère `missing` (absence de docstring) mais ne classe pas "
-            "`obsolete` (signature modifiée) ni `incorrect` (contradiction sémantique), comme relevé "
-            "dans `docs/rapport_audit_partie1.md`."
+            "Le détecteur d'écarts gère désormais les 4 classes (`coherent`, `missing`, "
+            "`obsolete` sur signatures/paramètres et `incorrect` sur contradictions sémantiques)."
         ),
     }
 

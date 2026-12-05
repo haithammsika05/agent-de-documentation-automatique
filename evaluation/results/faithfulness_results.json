@@ -1,0 +1,21 @@
+{
+  "dataset": "D5_test (docstring_generation — fidélité AST)",
+  "num_samples": 30,
+  "configurations": {
+    "deterministic_ast": {
+      "available": true,
+      "count": 30,
+      "grounded_count": 30,
+      "hallucination_free_pct": 100.0,
+      "avg_grounding_score": 1.0
+    },
+    "base_model (qwen2.5-coder:7b)": {
+      "available": false,
+      "reason": "Ollama indisponible ou modèle `qwen2.5-coder:7b` absent sur http://localhost:11434"
+    },
+    "finetuned_model (autodoc-coder)": {
+      "available": false,
+      "reason": "Modèle affiné `autodoc-coder` non installé dans Ollama (`ollama create autodoc-coder -f training/Modelfile`)"
+    }
+  }
+}
