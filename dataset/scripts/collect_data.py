@@ -19,14 +19,16 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
-import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
+import yaml
+
+if TYPE_CHECKING:
+    import requests
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATASET_DIR = PROJECT_ROOT / "dataset"
+DEFAULT_REPOS_YAML = DEFAULT_DATASET_DIR / "repos.yaml"
 
 ALLOWED_LICENSES = {
     "MIT",
@@ -38,26 +40,23 @@ ALLOWED_LICENSES = {
     "CodeSearchNet/OpenSource-Attributed",
 }
 
-REPO_SPECS: list[dict[str, str]] = [
-    # Train (~70%)
-    {"repo": "pallets/click", "license": "BSD-3-Clause", "language": "Python", "framework": "Click", "split": "train"},
-    {"repo": "pallets/flask", "license": "BSD-3-Clause", "language": "Python", "framework": "Flask", "split": "train"},
-    {"repo": "tiangolo/fastapi", "license": "MIT", "language": "Python", "framework": "FastAPI", "split": "train"},
-    {"repo": "encode/starlette", "license": "BSD-3-Clause", "language": "Python", "framework": "Starlette", "split": "train"},
-    {"repo": "psf/requests", "license": "Apache-2.0", "language": "Python", "framework": "Standard", "split": "train"},
-    {"repo": "theskumar/python-dotenv", "license": "BSD-3-Clause", "language": "Python", "framework": "Standard", "split": "train"},
-    {"repo": "jd/tenacity", "license": "Apache-2.0", "language": "Python", "framework": "Standard", "split": "train"},
-    {"repo": "expressjs/express", "license": "MIT", "language": "JavaScript", "framework": "Express", "split": "train"},
-    # Validation (~15%)
-    {"repo": "encode/httpx", "license": "BSD-3-Clause", "language": "Python", "framework": "HTTPX", "split": "validation"},
-    {"repo": "arrow-py/arrow", "license": "Apache-2.0", "language": "Python", "framework": "Standard", "split": "validation"},
-    {"repo": "pallets/markupsafe", "license": "BSD-3-Clause", "language": "Python", "framework": "Standard", "split": "validation"},
-    {"repo": "fastapi/full-stack-fastapi-template", "license": "MIT", "language": "Python", "framework": "FastAPI", "split": "validation"},
-    # Test (~15% - réservé au jeu de test indépendant D5)
-    {"repo": "pallets/itsdangerous", "license": "BSD-3-Clause", "language": "Python", "framework": "Standard", "split": "test"},
-    {"repo": "encode/uvicorn", "license": "BSD-3-Clause", "language": "Python", "framework": "ASGI", "split": "test"},
-    {"repo": "tiangolo/sqlmodel", "license": "MIT", "language": "Python", "framework": "FastAPI/SQLModel", "split": "test"},
-]
+
+def load_repo_specs(repos_yaml_path: Path = DEFAULT_REPOS_YAML) -> list[dict[str, str]]:
+    """Charge et valide la liste des dépôts open source depuis `dataset/repos.yaml`."""
+    if not repos_yaml_path.is_file():
+        raise FileNotFoundError(f"Fichier repos.yaml introuvable : {repos_yaml_path}")
+    raw = yaml.safe_load(repos_yaml_path.read_text(encoding="utf-8")) or {}
+    specs = raw.get("repositories", [])
+    validated: list[dict[str, str]] = []
+    for spec in specs:
+        lic = str(spec.get("license", "")).strip()
+        if lic not in ALLOWED_LICENSES:
+            raise ValueError(f"Licence non autorisée dans repos.yaml : {lic}")
+        validated.append({k: str(v) for k, v in spec.items()})
+    return validated
+
+
+REPO_SPECS: list[dict[str, str]] = load_repo_specs()
 
 SECRET_PATTERNS = [
     re.compile(r"(?i)(api_key|secret_key|password|token)\s*=\s*['\"][A-Za-z0-9_\-]{12,}['\"]"),
@@ -68,8 +67,12 @@ SECRET_PATTERNS = [
 ]
 
 
-def make_session() -> requests.Session:
+def make_session() -> Any:
     """Crée une session HTTP avec tentatives automatiques en cas d'erreur transitoire."""
+    import requests
+    from requests.adapters import HTTPAdapter
+    from urllib3.util.retry import Retry
+
     session = requests.Session()
     retry = Retry(total=3, backoff_factor=1.5, status_forcelist=[429, 500, 502, 503, 504])
     adapter = HTTPAdapter(max_retries=retry)
@@ -184,7 +187,7 @@ def extract_python_functions(
 
 
 def fetch_codexglue_samples(
-    session: requests.Session,
+    session: Any,
     limit_per_lang: int = 12,
     reserved_repos: set[str] | None = None,
 ) -> list[dict[str, Any]]:
@@ -278,7 +281,7 @@ def build_d2_project_record(
                 source_files.append(
                     {
                         "file_path": rel,
-                        "language": "python" if path.suffix == ".py" else "javascript",
+                        "language": "python" if path.suffix == ".py" else ("typescript" if path.suffix in {".ts", ".tsx"} else "javascript"),
                         "code": content[:3000],
                     }
                 )
@@ -375,14 +378,15 @@ def extract_api_endpoints_from_repo(
                 ret_type = ast.unparse(node.returns) if node.returns else "application/json"
                 responses = {"200": {"description": f"Successful response ({ret_type})"}}
 
+                openapi_path = re.sub(r"<(?:\w+:)?(\w+)>", r"{\1}", endpoint_path)
                 openapi_ref = {
                     "openapi": "3.0.3",
                     "info": {"title": spec["repo"], "version": commit[:8]},
                     "paths": {
-                        endpoint_path: {
+                        openapi_path: {
                             m.lower(): {
                                 "summary": doc.splitlines()[0][:120],
-                                "operationId": node.name,
+                                "operationId": f"{m.lower()}_{node.name}" if len(methods) > 1 else node.name,
                                 "parameters": [
                                     {
                                         "name": p["name"],
@@ -435,6 +439,21 @@ def strip_docstring_from_code(code: str) -> str:
             and isinstance(func.body[0].value.value, str)
         ):
             func.body = func.body[1:] or [ast.Pass()]
+            return ast.unparse(func)
+    except Exception:
+        pass
+    return code
+
+
+def add_strict_mode_param_ast(code: str) -> str:
+    """Ajoute `strict_mode: bool = False` via AST en respectant l'ordre valide des paramètres."""
+    try:
+        tree = ast.parse(code)
+        func = tree.body[0]
+        if isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            kw_arg = ast.arg(arg="strict_mode", annotation=ast.Name(id="bool", ctx=ast.Load()))
+            func.args.kwonlyargs.append(kw_arg)
+            func.args.kw_defaults.append(ast.Constant(value=False))
             return ast.unparse(func)
     except Exception:
         pass
@@ -503,9 +522,7 @@ def build_d4_from_d1(d1_records: list[dict[str, Any]]) -> list[dict[str, Any]]:
             idx += 1
 
             r_obs = usable[(i + 2 * per_label_count) % len(usable)]
-            obsolete_code = r_obs["code"].replace(
-                f"def {r_obs['symbol']}(", f"def {r_obs['symbol']}(strict_mode: bool = False, ", 1
-            )
+            obsolete_code = add_strict_mode_param_ast(r_obs["code"])
             if obsolete_code == r_obs["code"]:
                 obsolete_code = r_obs["code"] + "\n# Updated parameter: strict_mode"
             d4.append(
@@ -565,16 +582,22 @@ def write_jsonl(path: Path, records: list[dict[str, Any]]) -> None:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
-def collect_all(dataset_dir: Path, clone_dir: Path, include_codexglue: bool = True) -> dict[str, int]:
-    """Exécute la collecte complète D1..D5 et retourne le nombre d'exemples par dataset."""
+def collect_all(
+    dataset_dir: Path,
+    clone_dir: Path,
+    include_codexglue: bool = True,
+    repos_yaml: Path = DEFAULT_REPOS_YAML,
+) -> dict[str, int]:
+    """Exécute la collecte complète D1..D5 depuis `repos.yaml` et retourne les effectifs."""
     clone_dir.mkdir(parents=True, exist_ok=True)
     session = make_session()
+    specs = load_repo_specs(repos_yaml)
 
     d1_records: list[dict[str, Any]] = []
     d2_records: list[dict[str, Any]] = []
     d3_records: list[dict[str, Any]] = []
 
-    for idx, spec in enumerate(REPO_SPECS, start=1):
+    for idx, spec in enumerate(specs, start=1):
         if spec["license"] not in ALLOWED_LICENSES:
             raise ValueError(f"Licence non autorisée : {spec['license']}")
         repo_dir, sha = shallow_clone_repo(spec["repo"], clone_dir)

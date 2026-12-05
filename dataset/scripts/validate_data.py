@@ -13,9 +13,15 @@ from dataset.scripts.clean_data import (
     DATASET_FILES,
     REQUIRED_FIELDS,
     SECRET_PATTERNS,
+    is_minified_code,
     load_jsonl,
 )
 from dataset.scripts.split_dataset import verify_no_project_leakage
+
+try:
+    from openapi_spec_validator import validate as openapi_validate
+except ImportError:  # pragma: no cover
+    openapi_validate = None
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATASET_DIR = PROJECT_ROOT / "dataset"
@@ -70,6 +76,18 @@ def validate_single_dataset(dataset_key: str, rows: list[dict[str, Any]]) -> lis
         if secret_hits:
             errors.append(f"{dataset_key}[{idx}] : secret potentiel détecté ({secret_hits})")
 
+        if row.get("code") and is_minified_code(str(row["code"]), str(row.get("file_path", ""))):
+            errors.append(f"{dataset_key}[{idx}] : code minifié détecté")
+
+        if dataset_key == "D3":
+            spec = row.get("reference_openapi")
+            if (
+                not isinstance(spec, dict)
+                or not str(spec.get("openapi", "")).startswith("3.")
+                or not isinstance(spec.get("paths"), dict)
+            ):
+                errors.append(f"D3[{idx}] : reference_openapi invalide")
+
         if dataset_key == "D4":
             label = row.get("label")
             if label not in ALLOWED_D4_LABELS:
@@ -123,7 +141,15 @@ def compute_dataset_statistics(dataset_dir: Path) -> dict[str, Any]:
         for r in all_rows[key]:
             licenses[str(r.get("license", ""))] += 1
 
-    return {
+    sft_summary = {}
+    sft_summary_file = dataset_dir / "sft" / "sft_summary.json"
+    if sft_summary_file.is_file():
+        try:
+            sft_summary = json.loads(sft_summary_file.read_text(encoding="utf-8"))
+        except Exception:
+            sft_summary = {}
+
+    stats: dict[str, Any] = {
         "counts": {
             "D1_code_docstrings": len(all_rows["D1"]),
             "D2_projects": len(all_rows["D2"]),
@@ -141,6 +167,9 @@ def compute_dataset_statistics(dataset_dir: Path) -> dict[str, Any]:
         "d5_task_types": dict(Counter(str(r.get("task_type", "")) for r in all_rows["D5"])),
         "licenses": dict(licenses),
     }
+    if sft_summary:
+        stats["sft_summary"] = sft_summary
+    return stats
 
 
 def validate_all_datasets(dataset_dir: Path, write_stats: bool = True) -> dict[str, Any]:
