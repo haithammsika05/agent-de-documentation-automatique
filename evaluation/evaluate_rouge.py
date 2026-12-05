@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from rouge_score import rouge_scorer
 

@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from evaluation.evaluate_rouge import (
