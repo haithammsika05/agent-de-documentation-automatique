@@ -31,6 +31,12 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("bearer_token", re.compile(r"(?i)Bearer\s+[A-Za-z0-9\-._~+/]+=*")),
 ]
 
+PII_PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
+    ("email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "[EMAIL_REDACTED]"),
+    ("ipv4", re.compile(r"\b(?!127\.0\.0\.1\b)(?!0\.0\.0\.0\b)(?:(?:25[0-5]|2[0-4]\d|1?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|1?\d\d?)\b"), "[IP_REDACTED]"),
+    ("phone", re.compile(r"(?<!\w)(?:\+?\d{1,3}[-.\s])?(?:\(\d{2,4}\)|\d{2,4})[-.\s]\d{3,4}[-.\s]\d{4}(?!\w)"), "[PHONE_REDACTED]"),
+]
+
 REQUIRED_FIELDS: dict[str, set[str]] = {
     "D1": {"id", "repo", "commit", "license", "language", "file_path", "symbol", "code", "signature", "reference_doc", "split"},
     "D2": {"id", "project_name", "github_url", "commit", "license", "language", "framework", "folder_structure", "readme_original", "source_files", "split"},
@@ -85,28 +91,60 @@ def sanitize_secrets(text: str) -> tuple[str, int]:
     return sanitized, total_hits
 
 
-def _clean_recursive(obj: Any) -> tuple[Any, int]:
-    """Normalise et nettoie récursivement les chaînes d'un enregistrement JSON."""
+def sanitize_pii(text: str) -> tuple[str, int]:
+    """Anonymise les données personnelles (emails, adresses IP, téléphones)."""
+    total_hits = 0
+    sanitized = text
+    for _, pattern, replacement in PII_PATTERNS:
+        sanitized, count = pattern.subn(replacement, sanitized)
+        total_hits += count
+    return sanitized, total_hits
+
+
+def is_minified_code(code: str, file_path: str = "") -> bool:
+    """Détecte le code minifié ou obfusqué (fichiers .min.*, lignes très longues)."""
+    if file_path.lower().endswith((".min.js", ".min.css", ".bundle.js")):
+        return True
+    lines = [ln for ln in code.splitlines() if ln.strip()]
+    if not lines:
+        return False
+    max_len = max(len(ln) for ln in lines)
+    avg_len = sum(len(ln) for ln in lines) / len(lines)
+    if max_len > 500 and avg_len > 200:
+        return True
+    if len(lines) <= 2 and len(code) > 400 and code.count(";") >= 8:
+        return True
+    return False
+
+
+def _clean_recursive(obj: Any) -> tuple[Any, int, int]:
+    """Normalise et nettoie récursivement les chaînes (secrets + données personnelles)."""
     if isinstance(obj, str):
         norm = normalize_text(obj)
-        return sanitize_secrets(norm)
+        no_sec, sec_hits = sanitize_secrets(norm)
+        no_pii, pii_hits = sanitize_pii(no_sec)
+        return no_pii, sec_hits, pii_hits
     if isinstance(obj, list):
         new_list = []
-        hits = 0
+        sec_hits = 0
+        pii_hits = 0
         for item in obj:
-            cleaned_item, h = _clean_recursive(item)
+            cleaned_item, sh, ph = _clean_recursive(item)
             new_list.append(cleaned_item)
-            hits += h
-        return new_list, hits
+            sec_hits += sh
+            pii_hits += ph
+        return new_list, sec_hits, pii_hits
     if isinstance(obj, dict):
         new_dict = {}
-        hits = 0
+        sec_hits = 0
+        pii_hits = 0
         for k, v in obj.items():
-            cleaned_val, h = _clean_recursive(v)
+            cleaned_val, sh, ph = _clean_recursive(v)
             new_dict[k] = cleaned_val
-            hits += h
-        return new_dict, hits
-    return obj, 0
+            sec_hits += sh
+            pii_hits += ph
+        return new_dict, sec_hits, pii_hits
+    return obj, 0, 0
 
 
 def _dedup_key(dataset_key: str, row: dict[str, Any]) -> str:
@@ -142,8 +180,10 @@ def clean_dataset_records(
         "dropped_missing_fields": 0,
         "dropped_license": 0,
         "dropped_duplicates": 0,
+        "dropped_minified": 0,
         "dropped_quality": 0,
         "secrets_redacted": 0,
+        "pii_redacted": 0,
     }
 
     for row in records:
@@ -155,8 +195,14 @@ def clean_dataset_records(
             report["dropped_license"] += 1
             continue
 
-        cleaned_row, secret_hits = _clean_recursive(row)
+        code_val = str(row.get("code", ""))
+        if code_val and is_minified_code(code_val, str(row.get("file_path", ""))):
+            report["dropped_minified"] += 1
+            continue
+
+        cleaned_row, secret_hits, pii_hits = _clean_recursive(row)
         report["secrets_redacted"] += secret_hits
+        report["pii_redacted"] += pii_hits
 
         # Contrôle qualité minimal
         if dataset_key == "D1":
