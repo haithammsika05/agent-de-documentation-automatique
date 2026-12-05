@@ -43,23 +43,27 @@ def format_instruction_sample(sample: dict[str, Any]) -> str:
     )
 
 
-def detect_training_environment() -> dict[str, Any]:
+def detect_training_environment(probe_cuda: bool = True) -> dict[str, Any]:
     """Détecte les bibliothèques disponibles (`torch`, `unsloth`, `peft`, `trl`, GPU CUDA)."""
-    env: dict[str, Any] = {"cuda_available": False, "gpu_name": None, "unsloth": False, "peft": False, "trl": False}
-    try:
-        import torch
+    import importlib.util
 
-        env["cuda_available"] = bool(torch.cuda.is_available())
-        if env["cuda_available"]:
-            env["gpu_name"] = torch.cuda.get_device_name(0)
-    except ImportError:
-        pass
-    for pkg in ("unsloth", "peft", "trl"):
+    env: dict[str, Any] = {
+        "torch": importlib.util.find_spec("torch") is not None,
+        "cuda_available": False,
+        "gpu_name": None,
+        "unsloth": importlib.util.find_spec("unsloth") is not None,
+        "peft": importlib.util.find_spec("peft") is not None,
+        "trl": importlib.util.find_spec("trl") is not None,
+    }
+    if probe_cuda and env["torch"]:
         try:
-            __import__(pkg)
-            env[pkg] = True
-        except ImportError:
-            env[pkg] = False
+            import torch
+
+            env["cuda_available"] = bool(torch.cuda.is_available())
+            if env["cuda_available"]:
+                env["gpu_name"] = torch.cuda.get_device_name(0)
+        except Exception:
+            pass
     return env
 
 
