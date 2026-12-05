@@ -115,14 +115,31 @@ def is_ollama_available(url: str = "http://localhost:11434/api/tags") -> bool:
     try:
         import requests
 
-        resp = requests.get(url, timeout=2.0)
+        resp = requests.get(url, timeout=1.5)
         return resp.ok
     except Exception:
         return False
 
 
-def run_rouge_evaluation(limit: int | None = None) -> dict[str, Any]:
-    """Exécute l'évaluation ROUGE-L sur D5 et sauvegarde résultats et graphiques."""
+def get_installed_ollama_models(base_url: str = "http://localhost:11434") -> list[str]:
+    """Retourne les modèles présents sur le serveur Ollama local."""
+    try:
+        import requests
+
+        resp = requests.get(f"{base_url.rstrip('/')}/api/tags", timeout=1.5)
+        if not resp.ok:
+            return []
+        return [m.get("name", "") for m in resp.json().get("models", []) if m.get("name")]
+    except Exception:
+        return []
+
+
+def run_rouge_evaluation(
+    limit: int | None = None,
+    base_model: str | None = None,
+    finetuned_model: str | None = None,
+) -> dict[str, Any]:
+    """Exécute l'évaluation ROUGE-L (AST vs modèle de base vs modèle affiné) sur D5."""
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     samples = load_d5_docstring_samples(limit=limit)
     references = [s["reference_doc"] for s in samples]
@@ -138,19 +155,25 @@ def run_rouge_evaluation(limit: int | None = None) -> dict[str, Any]:
         }
     }
 
-    if is_ollama_available():
-        preds_llm = generate_backend_summaries(samples, provider="ollama", model_name="qwen2.5:3b")
-        metrics_llm = compute_rouge_l(preds_llm, references)
-        configs["ollama_qwen2.5_3b"] = {
-            "available": True,
-            "metrics": {k: v for k, v in metrics_llm.items() if k != "per_sample"},
-            "predictions": preds_llm,
-        }
-    else:
-        configs["ollama_qwen2.5_3b"] = {
-            "available": False,
-            "reason": "Serveur Ollama local inaccessible sur http://localhost:11434",
-        }
+    ollama_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+    installed = get_installed_ollama_models(ollama_url)
+    base_name = base_model or os.getenv("BASE_MODEL", "qwen2.5-coder:7b")
+    ft_name = finetuned_model or os.getenv("FINETUNED_MODEL", "autodoc-coder")
+
+    for label, target in [(f"base_model ({base_name})", base_name), (f"finetuned_model ({ft_name})", ft_name)]:
+        if installed and any(m == target or m.startswith(f"{target}:") for m in installed):
+            preds_llm = generate_backend_summaries(samples, provider="ollama", model_name=target)
+            metrics_llm = compute_rouge_l(preds_llm, references)
+            configs[label] = {
+                "available": True,
+                "metrics": {k: v for k, v in metrics_llm.items() if k != "per_sample"},
+                "predictions": preds_llm,
+            }
+        else:
+            configs[label] = {
+                "available": False,
+                "reason": f"Serveur Ollama inaccessible ou modèle `{target}` absent sur {ollama_url}",
+            }
 
     output = {
         "dataset": "D5_test (docstring_generation)",

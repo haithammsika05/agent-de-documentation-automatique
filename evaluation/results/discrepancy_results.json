@@ -3,22 +3,22 @@
   "num_samples": 12,
   "backend_detector": "backend/app/detector/diff_detector.py",
   "metrics": {
-    "accuracy": 0.5,
+    "accuracy": 1.0,
     "macro_avg": {
-      "precision": 0.3333,
-      "recall": 0.5,
-      "f1": 0.375
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
     },
     "weighted_avg": {
-      "precision": 0.3333,
-      "recall": 0.5,
-      "f1": 0.375
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
     },
     "per_class": {
       "coherent": {
-        "precision": 0.3333,
+        "precision": 1.0,
         "recall": 1.0,
-        "f1": 0.5,
+        "f1": 1.0,
         "support": 3
       },
       "missing": {
@@ -28,15 +28,15 @@
         "support": 3
       },
       "obsolete": {
-        "precision": 0.0,
-        "recall": 0.0,
-        "f1": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
         "support": 3
       },
       "incorrect": {
-        "precision": 0.0,
-        "recall": 0.0,
-        "f1": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
         "support": 3
       }
     },
@@ -61,19 +61,19 @@
           0
         ],
         [
+          0,
+          0,
           3,
-          0,
-          0,
           0
         ],
         [
-          3,
           0,
           0,
-          0
+          0,
+          3
         ]
       ]
     }
   },
-  "observations": "Le détecteur backend actuel gère `missing` (absence de docstring) mais ne classe pas `obsolete` (signature modifiée) ni `incorrect` (contradiction sémantique), comme relevé dans `docs/rapport_audit_partie1.md`."
+  "observations": "Le détecteur d'écarts gère désormais les 4 classes (`coherent`, `missing`, `obsolete` sur signatures/paramètres et `incorrect` sur contradictions sémantiques)."
 }
