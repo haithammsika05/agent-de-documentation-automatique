@@ -24,13 +24,21 @@ def generate_modules_markdown(
 
     for mod in extracted_code.get("modules", []):
         file_path = mod.get("file_path", "unknown")
+        lang_tag = mod.get("language", "Python")
         desc = llm.describe_module(mod)
         cit_str = f" — Sources : {', '.join(f'`{c}`' for c in desc.citations)}" if desc.citations else ""
-        lines.extend([f"## Module `{file_path}`", "", f"{desc.summary}{cit_str}", ""])
+        lines.extend([f"## Module `{file_path}` ({lang_tag})", "", f"{desc.summary}{cit_str}", ""])
 
         imports = mod.get("imports", [])
         if imports:
             lines.append(f"**Imports :** {', '.join(f'`{i}`' for i in imports)}")
+            lines.append("")
+
+        comments = mod.get("comments", [])
+        if comments:
+            lines.append("**Commentaires clés extraits :**")
+            for cm in comments[:5]:
+                lines.append(f"- Ligne {cm['line']} : {cm['text']}")
             lines.append("")
 
         for cls in mod.get("classes", []):
