@@ -48,3 +48,21 @@ def test_detect_sample_project_endpoints() -> None:
     paths = {ep["path"] for ep in result["endpoints"]}
     assert "/users/{user_id}" in paths
     assert "/users" in paths
+
+
+def test_detect_router_prefix_and_status_code() -> None:
+    """Vérifie l'extraction des préfixes APIRouter et du status_code."""
+    code = '''
+from fastapi import APIRouter
+
+router = APIRouter(prefix="/v1")
+
+@router.post("/items", status_code=201)
+def add_item(title: str) -> dict:
+    """Ajoute un item."""
+    return {"title": title}
+'''
+    endpoints = detect_endpoints_in_source(code, "routes.py")
+    assert len(endpoints) == 1
+    assert endpoints[0]["path"] == "/v1/items"
+    assert endpoints[0]["status_code"] == 201

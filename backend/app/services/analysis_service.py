@@ -13,7 +13,7 @@ from app.generator.architecture_generator import generate_architecture_doc
 from app.generator.llm_agent import LLMAgent
 from app.generator.markdown_generator import generate_modules_markdown
 from app.generator.openapi_generator import export_openapi_formats, generate_openapi_spec
-from app.generator.readme_generator import generate_readme
+from app.generator.readme_generator import compute_readme_diff, generate_readme
 from app.rag.retriever import ProjectRAG
 
 
@@ -59,9 +59,18 @@ class AnalysisService:
                 "architecture": entry / "architecture.md",
             }
             if all(p.is_file() for p in doc_files.values()):
-                record["documentation_content"] = {
+                doc_content = {
                     k: p.read_text(encoding="utf-8") for k, p in doc_files.items()
                 }
+                before_file = entry / "README.before.md"
+                diff_file = entry / "README.diff"
+                doc_content["readme_before"] = (
+                    before_file.read_text(encoding="utf-8") if before_file.is_file() else ""
+                )
+                doc_content["readme_diff"] = (
+                    diff_file.read_text(encoding="utf-8") if diff_file.is_file() else ""
+                )
+                record["documentation_content"] = doc_content
             disc_file = entry / "discrepancies.json"
             if disc_file.is_file():
                 try:
@@ -117,13 +126,25 @@ class AnalysisService:
             js_ts_files=js_ts_files,
         )
         endpoints_result["project_name"] = effective_name
-        # 4. Détection des écarts
-        discrepancies = detect_discrepancies(project_path, extracted_code, endpoints_result)
-        # 5. Génération des documents
+        # 4. Détection des écarts et génération des documents
         agent = LLMAgent()
+        discrepancies = detect_discrepancies(project_path, extracted_code, endpoints_result, agent=agent)
+        readme_before_path = project_path / "README.md"
+        readme_before = (
+            readme_before_path.read_text(encoding="utf-8", errors="ignore")
+            if readme_before_path.is_file()
+            else ""
+        )
         modules_md = generate_modules_markdown(extracted_code, agent=agent)
-        readme_md = generate_readme(scan_result, extracted_code, endpoints_result)
-        openapi_spec = generate_openapi_spec(effective_name, endpoints_result)
+        readme_md = generate_readme(
+            scan_result,
+            extracted_code,
+            endpoints_result,
+            existing_readme=readme_before or None,
+            agent=agent,
+        )
+        readme_diff = compute_readme_diff(readme_before, readme_md)
+        openapi_spec = generate_openapi_spec(effective_name, endpoints_result, agent=agent)
         openapi_json, openapi_yaml = export_openapi_formats(openapi_spec)
         architecture_md = generate_architecture_doc(scan_result, extracted_code, endpoints_result)
 
@@ -131,6 +152,8 @@ class AnalysisService:
         proj_out = self.output_dir / project_id
         proj_out.mkdir(parents=True, exist_ok=True)
         (proj_out / "README.md").write_text(readme_md, encoding="utf-8")
+        (proj_out / "README.before.md").write_text(readme_before, encoding="utf-8")
+        (proj_out / "README.diff").write_text(readme_diff, encoding="utf-8")
         (proj_out / "modules.md").write_text(modules_md, encoding="utf-8")
         (proj_out / "openapi.json").write_text(openapi_json, encoding="utf-8")
         (proj_out / "openapi.yaml").write_text(openapi_yaml, encoding="utf-8")
@@ -165,6 +188,8 @@ class AnalysisService:
             },
             "documentation_content": {
                 "readme": readme_md,
+                "readme_before": readme_before,
+                "readme_diff": readme_diff,
                 "modules": modules_md,
                 "openapi_yaml": openapi_yaml,
                 "openapi_json": openapi_json,
