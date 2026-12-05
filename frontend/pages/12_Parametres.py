@@ -12,10 +12,11 @@ if str(ROOT_DIR) not in sys.path:
 import streamlit as st
 
 from frontend.components.backend_bridge import BackendUnavailableError, check_health
+from frontend.components.i18n import t
 from frontend.components.ui import render_hero, setup_page
 
-setup_page("Paramètres", icon="⚙️")
-render_hero("Paramètres", "Configuration de la connexion au backend FastAPI.")
+setup_page("settings_title", icon="⚙️")
+render_hero(t("settings_title"), "Configuration de la connexion au backend FastAPI et préférences d'affichage.")
 
 current_url = st.session_state.get("backend_url", "http://localhost:8000")
 new_url = st.text_input("URL du backend FastAPI (BACKEND_URL)", value=current_url)
