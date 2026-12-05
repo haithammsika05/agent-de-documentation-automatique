@@ -12,10 +12,11 @@ if str(ROOT_DIR) not in sys.path:
 import streamlit as st
 
 from frontend.components.backend_bridge import BackendUnavailableError, get_client
+from frontend.components.i18n import t
 from frontend.components.ui import render_hero, setup_page
 
-setup_page("Assistant IA (RAG)", icon="🤖")
-render_hero("Assistant IA — Questions sur le projet (RAG)", "Posez des questions sur le code source analysé. Les réponses citent uniquement les fichiers et lignes sources.")
+setup_page("rag_title", icon="🤖")
+render_hero(t("rag_title"), "Posez des questions sur le code source analysé. Les réponses citent uniquement les fichiers et lignes sources.")
 
 project_id = st.session_state.get("current_project_id")
 if not project_id:

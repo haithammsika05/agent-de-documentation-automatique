@@ -128,12 +128,20 @@ class AutoDocAPIClient:
             timeout=max(self.timeout_sec, 75.0),
         )
 
-    def analyze_project(self, project_id: str) -> dict[str, Any]:
+    def analyze_project(
+        self,
+        project_id: str,
+        incremental: bool = False,
+        git_base_ref: str | None = None,
+    ) -> dict[str, Any]:
         """Appelle `POST /api/projects/analyze`."""
+        body: dict[str, Any] = {"project_id": project_id, "incremental": incremental}
+        if git_base_ref:
+            body["git_base_ref"] = git_base_ref
         return self._request(
             "POST",
             "/api/projects/analyze",
-            json={"project_id": project_id},
+            json=body,
             timeout=max(self.timeout_sec, 120.0),
         )
 

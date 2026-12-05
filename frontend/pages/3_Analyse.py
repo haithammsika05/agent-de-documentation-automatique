@@ -49,6 +49,23 @@ else:
     )
     st.session_state["current_project_id"] = selected_id
 
+    col_opt1, col_opt2 = st.columns([1, 1])
+    with col_opt1:
+        incremental_mode = st.checkbox(
+            "Mode incrémental (ne retraiter que les fichiers modifiés)"
+            if lang == "fr"
+            else "Incremental mode (reprocess modified files only)",
+            value=False,
+        )
+    with col_opt2:
+        git_base_ref = st.text_input(
+            "Référence git diff (optionnel, ex. HEAD~1 ou WORKING)"
+            if lang == "fr"
+            else "git diff base ref (optional, e.g. HEAD~1 or WORKING)",
+            value="HEAD~1" if incremental_mode else "",
+            disabled=not incremental_mode,
+        ).strip()
+
     if st.button(f"🚀 {t('analyze_btn')}", type="primary"):
         progress_bar = st.progress(0)
         try:
@@ -56,11 +73,17 @@ else:
                 "Analyse en cours sur le backend FastAPI..." if lang == "fr" else "Running analysis on FastAPI backend...",
                 expanded=True,
             ) as status:
-                progress_bar.progress(25)
-                result = analyze_project(backend_url, selected_id)
+                progress_bar.progress(20)
+                st.write("🔍 Scan arborescence, AST Python & tree-sitter JS/TS...")
+                result = analyze_project(
+                    backend_url,
+                    selected_id,
+                    incremental=incremental_mode,
+                    git_base_ref=git_base_ref or None,
+                )
                 progress_bar.progress(75)
+                st.write("📝 Génération README, Modules, OpenAPI 3 & Architecture Mermaid...")
                 record_real_analysis(result)
-                # Précharger la documentation générée si disponible
                 try:
                     doc_payload = get_project_documentation(backend_url, selected_id)
                     st.session_state["documentation_cache"][selected_id] = doc_payload
@@ -89,6 +112,14 @@ else:
         c3.metric("Classes détectées" if lang == "fr" else "Classes", stats.get("classes", 0))
         c4.metric("Endpoints détectés" if lang == "fr" else "Endpoints", stats.get("endpoints", 0))
         c5.metric("Temps (s)" if lang == "fr" else "Time (s)", analysis.get("processing_time_sec", 0.0))
+
+        inc = analysis.get("incremental")
+        if isinstance(inc, dict) and inc.get("enabled"):
+            st.info(
+                f"Mode incrémental (`{inc.get('strategy')}`) : "
+                f"{inc.get('reprocessed_files', 0)} fichier(s) retraité(s), "
+                f"{inc.get('reused_files', 0)} réutilisé(s) depuis le cache."
+            )
 
         st.divider()
         st.subheader(f"💬 {t('analyze_rag_title')}")

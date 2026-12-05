@@ -9,6 +9,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "app_title": "AutoDoc AI — Intelligent Documentation Agent",
         "app_subtitle": "Agent intelligent de documentation automatique de projets logiciels",
         "sidebar_lang": "Langue / Language",
+        "sidebar_theme": "Thème",
         "sidebar_backend": "Backend FastAPI",
         "sidebar_active_project": "Projet actif",
         "sidebar_no_project": "Aucun projet sélectionné",
@@ -43,16 +44,18 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "dashboard_title": "Tableau de bord (Dashboard)",
         "dashboard_empty": "Aucun projet analysé pour le moment. Importez et analysez un projet pour afficher des métriques réelles.",
         "dataset_title": "Explorateur du Dataset & Data Card",
-        "backend_not_ready": (
-            "Le client d'intégration API (Étape 6) n'est pas encore activé. "
-            "Validez l'Étape 5 puis passez à l'Étape 6 pour connecter le backend FastAPI de Haitham."
-        ),
+        "rag_title": "Assistant IA (Chat RAG avec citations)",
+        "finetuning_title": "Fine-tuning LoRA & Modelfile Ollama",
+        "eval_title": "Évaluation Comparative des Modèles",
+        "history_title": "Historique des analyses",
+        "settings_title": "Paramètres",
         "no_analysis_yet": "Aucune analyse disponible pour ce projet. Lancez d'abord l'analyse dans la page Analyse.",
     },
     "en": {
         "app_title": "AutoDoc AI — Intelligent Documentation Agent",
         "app_subtitle": "Intelligent Automated Software Documentation Agent",
         "sidebar_lang": "Language / Langue",
+        "sidebar_theme": "Theme",
         "sidebar_backend": "FastAPI Backend",
         "sidebar_active_project": "Active Project",
         "sidebar_no_project": "No project selected",
@@ -87,10 +90,11 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "dashboard_title": "Analytics Dashboard",
         "dashboard_empty": "No project analyzed yet. Import and analyze a project to display real metrics.",
         "dataset_title": "Dataset Explorer & Data Card",
-        "backend_not_ready": (
-            "The API integration client (Step 6) is not enabled yet. "
-            "Validate Step 5 and proceed to Step 6 to connect Haitham's FastAPI backend."
-        ),
+        "rag_title": "AI Assistant (RAG Chat with Citations)",
+        "finetuning_title": "LoRA Fine-Tuning & Ollama Modelfile",
+        "eval_title": "Comparative Model Evaluation",
+        "history_title": "Analysis History",
+        "settings_title": "Settings",
         "no_analysis_yet": "No analysis available for this project yet. Run analysis first on the Analysis page.",
     },
 }

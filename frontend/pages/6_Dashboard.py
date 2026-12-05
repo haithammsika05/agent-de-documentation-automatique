@@ -85,4 +85,4 @@ else:
 
     st.divider()
     st.subheader("Historique réel des analyses" if lang == "fr" else "Real Analysis History")
-    st.dataframe(df_hist, use_container_width=True, hide_index=True)
+    st.dataframe(df_hist, width="stretch", hide_index=True)

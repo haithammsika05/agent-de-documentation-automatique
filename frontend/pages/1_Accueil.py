@@ -67,10 +67,10 @@ with col_feat:
 
 st.subheader(f"🧰 {t('home_tech_title')}")
 tech_cols = st.columns(4)
-tech_cols[0].info("**Frontend**\n\nStreamlit • Pandas • Matplotlib")
-tech_cols[1].info("**Backend (Partie 1)**\n\nFastAPI • AST Python • Pydantic")
-tech_cols[2].info("**Dataset (Partie 2)**\n\nJSONL • Git • CodeXGLUE")
-tech_cols[3].info("**Évaluation**\n\nROUGE-L • BERTScore • Scikit-learn • Pytest")
+tech_cols[0].info("**Frontend**\n\nStreamlit • Pandas • Matplotlib • Swagger UI • HTML/PDF")
+tech_cols[1].info("**Backend & IA Locale**\n\nFastAPI • AST Python • tree-sitter JS/TS • Ollama")
+tech_cols[2].info("**Dataset & Fine-tuning**\n\nJSONL (D1–D5 & SFT) • repos.yaml • Unsloth / PEFT • GGUF")
+tech_cols[3].info("**Évaluation**\n\nOpenAPI 3 • ROUGE-L • BERTScore • Fidélité • F1 • Pytest")
 
 st.divider()
 st.subheader(f"📊 {t('home_stats_title')}")
