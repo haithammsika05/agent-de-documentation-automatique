@@ -82,6 +82,7 @@ def scan_project(
     excluded = excluded_dirs if excluded_dirs is not None else DEFAULT_EXCLUDED_DIRS
     files: list[dict[str, Any]] = []
     python_files: list[str] = []
+    js_ts_files: list[str] = []
     languages_detected: set[str] = set()
     excluded_found: set[str] = set()
     read_errors: list[dict[str, str]] = []
@@ -120,8 +121,11 @@ def scan_project(
 
         rel_posix = relative.as_posix()
         is_python = ext == ".py"
+        is_js_ts = ext in {".js", ".jsx", ".ts", ".tsx"}
         if is_python:
             python_files.append(rel_posix)
+        elif is_js_ts:
+            js_ts_files.append(rel_posix)
 
         files.append(
             {
@@ -130,6 +134,7 @@ def scan_project(
                 "extension": ext,
                 "language": language,
                 "is_python": is_python,
+                "is_js_ts": is_js_ts,
                 "is_relevant": ext in RELEVANT_EXTENSIONS,
                 "size_bytes": size_bytes,
             }
@@ -141,6 +146,8 @@ def scan_project(
         "total_files": len(files),
         "python_files_count": len(python_files),
         "python_files": python_files,
+        "js_ts_files_count": len(js_ts_files),
+        "js_ts_files": js_ts_files,
         "languages_detected": sorted(languages_detected),
         "excluded_dirs_found": sorted(excluded_found),
         "read_errors": read_errors,

@@ -1,8 +1,25 @@
-"""Module 2 — Analyse statique Python AST (sans jamais importer ni exécuter le code)."""
+"""Module 2 — Analyse statique Python AST et extraction des commentaires (sans jamais exécuter le code)."""
 
 import ast
+import io
+import tokenize
 from pathlib import Path
 from typing import Any
+
+
+def extract_python_comments(source: str) -> list[dict[str, Any]]:
+    """Extrait les commentaires Python (# ...) avec leur numéro de ligne sans exécuter le code."""
+    comments: list[dict[str, Any]] = []
+    try:
+        tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+        for tok in tokens:
+            if tok.type == tokenize.COMMENT:
+                text = tok.string.lstrip("#").strip()
+                if text:
+                    comments.append({"line": tok.start[0], "text": text})
+    except (tokenize.TokenError, IndentationError):
+        pass
+    return comments
 
 
 def _unparse_safe(node: ast.AST | None) -> str | None:
@@ -158,9 +175,11 @@ def analyze_python_source(source: str, file_path: str) -> dict[str, Any]:
         return {
             "file_path": file_path,
             "module_name": Path(file_path).stem,
+            "language": "Python",
             "status": "empty",
             "lines": 0,
             "module_docstring": None,
+            "comments": [],
             "imports": [],
             "dependencies": [],
             "functions": [],
@@ -168,15 +187,19 @@ def analyze_python_source(source: str, file_path: str) -> dict[str, Any]:
             "error": None,
         }
 
+    comments = extract_python_comments(source)
+
     try:
         tree = ast.parse(source)
     except SyntaxError as exc:
         return {
             "file_path": file_path,
             "module_name": Path(file_path).stem,
+            "language": "Python",
             "status": "syntax_error",
             "lines": len(source.splitlines()),
             "module_docstring": None,
+            "comments": comments,
             "imports": [],
             "dependencies": [],
             "functions": [],
@@ -207,9 +230,11 @@ def analyze_python_source(source: str, file_path: str) -> dict[str, Any]:
     return {
         "file_path": file_path,
         "module_name": Path(file_path).stem,
+        "language": "Python",
         "status": "success",
         "lines": len(source.splitlines()),
         "module_docstring": ast.get_docstring(tree),
+        "comments": comments,
         "imports": sorted(set(imports)),
         "dependencies": sorted(dependencies),
         "functions": functions,
@@ -231,9 +256,11 @@ def analyze_python_file(file_path: Path, root_path: Path | None = None) -> dict[
         return {
             "file_path": rel_path,
             "module_name": file_path.stem,
+            "language": "Python",
             "status": "read_error",
             "lines": 0,
             "module_docstring": None,
+            "comments": [],
             "imports": [],
             "dependencies": [],
             "functions": [],
