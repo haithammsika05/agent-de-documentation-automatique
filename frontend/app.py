@@ -24,29 +24,37 @@ lang = get_lang()
 if lang == "fr":
     st.markdown(
         """
-        Bienvenue dans l'interface **AutoDoc AI**. Utilisez le menu latéral pour naviguer entre les 7 modules :
+        Bienvenue dans l'interface **AutoDoc AI**. Utilisez le menu latéral pour naviguer entre les 12 pages :
 
         1. **Accueil** — Présentation, objectifs, stack technique et statistiques réelles.
         2. **Importer un projet** — Import ZIP sécurisé, URL GitHub ou dossier local.
-        3. **Analyse** — Lancement de l'analyse backend (AST, endpoints, RAG).
-        4. **Documentation** — Consultation et téléchargement (README, Markdown, OpenAPI, Mermaid).
-        5. **Écarts** — Détection et filtrage des écarts code/documentation.
+        3. **Analyse** — Analyse complète ou incrémentale (`git diff`) via AST Python & `tree-sitter` JS/TS.
+        4. **Documentation / Résultats** — Onglets Documentation, OpenAPI type Swagger, README avant/après avec diff, Architecture Mermaid + exports Markdown/HTML/PDF/OpenAPI.
+        5. **Écarts** — Tableau filtrable des écarts code/documentation (`coherent`, `missing`, `obsolete`, `incorrect`).
         6. **Dashboard** — Indicateurs globaux et historique des analyses réelles.
-        7. **Dataset** — Exploration des sous-datasets D1 à D5 et de la Data Card.
+        7. **Dataset** — Génération, validation, aperçu et téléchargement JSONL (D1–D5 & SFT).
+        8. **Assistant IA (RAG)** — Chat avec citations fichier et ligne.
+        9. **Fine-tuning** — Configuration LoRA (Unsloth/PEFT), export GGUF et `Modelfile` Ollama.
+        10. **Évaluation** — Comparaison base vs affiné (OpenAPI, ROUGE-L, BERTScore, fidélité, F1 écarts).
+        11. **Historique** & **12. Paramètres** — Suivi et configuration backend/Ollama.
         """
     )
 else:
     st.markdown(
         """
-        Welcome to the **AutoDoc AI** interface. Use the sidebar menu to navigate across the 7 pages:
+        Welcome to the **AutoDoc AI** interface. Use the sidebar menu to navigate across the 12 pages:
 
         1. **Home** — Project overview, objectives, tech stack, and real statistics.
         2. **Import Project** — Secure ZIP upload, GitHub URL, or local directory.
-        3. **Analysis** — Run backend analysis (AST, endpoints, RAG Q&A).
-        4. **Documentation** — View and download README, Markdown, OpenAPI, and Mermaid diagrams.
-        5. **Discrepancies** — Inspect and filter code/documentation discrepancies.
+        3. **Analysis** — Full or incremental (`git diff`) analysis via Python AST & `tree-sitter` JS/TS.
+        4. **Documentation / Results** — Documentation, Swagger-style OpenAPI, README before/after diff, Mermaid architecture + Markdown/HTML/PDF/OpenAPI exports.
+        5. **Discrepancies** — Filterable table of code/documentation discrepancies.
         6. **Dashboard** — Real metrics and analysis history.
-        7. **Dataset** — Explore sub-datasets D1–D5 and the Data Card.
+        7. **Dataset** — Generation, statistics, preview, and JSONL download (D1–D5 & SFT).
+        8. **AI Assistant (RAG)** — Grounded chat with file and line citations.
+        9. **Fine-tuning** — LoRA (Unsloth/PEFT) config, GGUF export, and Ollama `Modelfile`.
+        10. **Evaluation** — Base vs fine-tuned comparison (OpenAPI, ROUGE-L, BERTScore, faithfulness, discrepancy F1).
+        11. **History** & **12. Settings** — History tracking and backend configuration.
         """
     )
 

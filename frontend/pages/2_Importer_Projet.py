@@ -122,16 +122,19 @@ with tab_local:
     ).strip()
 
     if st.button(t("import_btn"), key="btn_import_local", type="primary"):
-        candidate = Path(local_path) if local_path else None
-        if not local_path or candidate is None or not candidate.exists() or not candidate.is_dir():
-            st.error(
-                f"Dossier local introuvable ou invalide : `{local_path}`"
-                if lang == "fr"
-                else f"Local directory not found or invalid: `{local_path}`"
-            )
+        if not local_path:
+            st.error("Veuillez saisir un chemin de dossier." if lang == "fr" else "Please enter a folder path.")
         else:
+            candidate = Path(local_path)
+            target_path = str(candidate.resolve()) if candidate.exists() and candidate.is_dir() else local_path
+            if not candidate.exists():
+                st.info(
+                    "Chemin non visible côté frontend : transmission directe au backend (utile sous Docker)."
+                    if lang == "fr"
+                    else "Path not locally visible on frontend: forwarding directly to backend."
+                )
             try:
-                res = import_local(backend_url, str(candidate.resolve()))
+                res = import_local(backend_url, target_path)
                 _register_imported(res)
             except BackendUnavailableError as exc:
                 st.warning(str(exc))
@@ -142,4 +145,4 @@ imported = st.session_state.get("imported_projects", {})
 if imported:
     st.divider()
     st.subheader("Projets importés dans cette session" if lang == "fr" else "Imported projects in this session")
-    st.dataframe(list(imported.values()), use_container_width=True)
+    st.dataframe(list(imported.values()), width="stretch")
