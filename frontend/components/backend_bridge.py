@@ -9,8 +9,13 @@ from frontend.api_client import APIClientError, AutoDocAPIClient
 BackendUnavailableError = APIClientError
 
 
-def _get_client(base_url: str) -> AutoDocAPIClient:
+def get_client(base_url: str | None = None) -> AutoDocAPIClient:
+    """Retourne un client HTTP configuré pour le backend FastAPI."""
     return AutoDocAPIClient(base_url=base_url)
+
+
+def _get_client(base_url: str | None = None) -> AutoDocAPIClient:
+    return get_client(base_url)
 
 
 def check_health(base_url: str) -> dict[str, Any]:

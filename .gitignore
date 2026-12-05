@@ -26,3 +26,10 @@ Thumbs.db
 *.tmp
 *.log
 uploads/
+
+# Sorties générées et dépôts importés localement
+backend/output/*
+!backend/output/.gitkeep
+frontend/assets/analysis_history.json
+.cache_clones/
+

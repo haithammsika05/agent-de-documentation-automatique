@@ -1,14 +1,17 @@
 """Définition des routes HTTP de l'API AutoDoc AI."""
 
 import os
+import re
 import shutil
+import stat
 import subprocess
 import uuid
 import zipfile
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from pydantic import ValidationError
 
 from app.models.schemas import (
     AnalyzeProjectRequest,
@@ -28,15 +31,22 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 IMPORTS_DIR = BASE_DIR / "output" / "_imports"
 IMPORTS_DIR.mkdir(parents=True, exist_ok=True)
 MAX_ZIP_BYTES = 50 * 1024 * 1024
+GITHUB_URL_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:\.git)?/?$")
 
 
 def _safe_extract_zip(zip_path: Path, target_dir: Path) -> None:
-    """Extrait une archive ZIP en bloquant toute traversée de chemin (Zip Slip)."""
+    """Extrait une archive ZIP en bloquant toute traversée de chemin (Zip Slip) et les liens symboliques."""
     target_resolved = target_dir.resolve()
     with zipfile.ZipFile(zip_path, "r") as zf:
         for member in zf.infolist():
+            unix_mode = (member.external_attr >> 16) & 0o170000
+            if stat.S_ISLNK(unix_mode):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Lien symbolique interdit dans l'archive ZIP : {member.filename}",
+                )
             dest_path = (target_resolved / member.filename).resolve()
-            if not str(dest_path).startswith(str(target_resolved)):
+            if not dest_path.is_relative_to(target_resolved):
                 raise HTTPException(
                     status_code=400,
                     detail=f"Chemin dangereux détecté dans l'archive ZIP : {member.filename}",
@@ -66,16 +76,31 @@ def health_check() -> HealthResponse:
     tags=["Projets"],
     summary="Importer un projet (dossier local, URL GitHub ou archive ZIP)",
 )
-def import_project(
-    payload: Optional[ImportProjectRequest] = None,
+async def import_project(
+    request: Request,
     file: Optional[UploadFile] = File(default=None),
     local_path: Optional[str] = Form(default=None),
     github_url: Optional[str] = Form(default=None),
 ) -> ImportProjectResponse:
-    """Importe un projet logiciel de manière sécurisée et retourne son `project_id`."""
+    """Importe un projet logiciel de manière sécurisée (JSON ou multipart/form-data) et retourne son `project_id`."""
     project_id = str(uuid.uuid4())[:8]
-    effective_local = local_path or (payload.local_path if payload else None)
-    effective_github = github_url or (payload.github_url if payload else None)
+    effective_local = local_path
+    effective_github = github_url
+
+    content_type = (request.headers.get("content-type") or "").lower()
+    if "application/json" in content_type:
+        try:
+            raw_json = await request.json()
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Corps JSON invalide : {exc}") from exc
+        if not isinstance(raw_json, dict):
+            raise HTTPException(status_code=422, detail="Objet JSON attendu.")
+        try:
+            payload = ImportProjectRequest.model_validate(raw_json)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=exc.errors()) from exc
+        effective_local = effective_local or payload.local_path
+        effective_github = effective_github or payload.github_url
 
     if file is not None:
         if not file.filename or not file.filename.lower().endswith(".zip"):
@@ -83,16 +108,23 @@ def import_project(
         dest_dir = IMPORTS_DIR / project_id
         dest_dir.mkdir(parents=True, exist_ok=True)
         zip_tmp = dest_dir / "upload.zip"
-        content = file.file.read(MAX_ZIP_BYTES + 1)
+        content = await file.read(MAX_ZIP_BYTES + 1)
         if len(content) > MAX_ZIP_BYTES:
             shutil.rmtree(dest_dir, ignore_errors=True)
             raise HTTPException(status_code=400, detail="Archive ZIP trop volumineuse (> 50 Mo).")
         zip_tmp.write_bytes(content)
         try:
             _safe_extract_zip(zip_tmp, dest_dir)
+        except HTTPException:
+            shutil.rmtree(dest_dir, ignore_errors=True)
+            raise
+        except zipfile.BadZipFile as exc:
+            shutil.rmtree(dest_dir, ignore_errors=True)
+            raise HTTPException(status_code=400, detail="Archive ZIP corrompue ou invalide.") from exc
         finally:
             zip_tmp.unlink(missing_ok=True)
-        record = service.register_project(project_id, dest_dir, "zip")
+        proj_name = Path(file.filename).stem or project_id
+        record = service.register_project(project_id, dest_dir, "zip", project_name=proj_name)
         return ImportProjectResponse(**record)
 
     if effective_local:
@@ -103,12 +135,16 @@ def import_project(
         return ImportProjectResponse(**record)
 
     if effective_github:
-        if not effective_github.startswith("https://github.com/"):
-            raise HTTPException(status_code=400, detail="URL GitHub invalide (https://github.com/... requis).")
+        cleaned_url = effective_github.strip()
+        if not GITHUB_URL_RE.match(cleaned_url):
+            raise HTTPException(
+                status_code=400,
+                detail="URL GitHub invalide (format https://github.com/owner/repo requis).",
+            )
         dest_dir = IMPORTS_DIR / project_id
         try:
             subprocess.run(
-                ["git", "clone", "--depth", "1", effective_github, str(dest_dir)],
+                ["git", "clone", "--depth", "1", "--", cleaned_url, str(dest_dir)],
                 check=True,
                 capture_output=True,
                 text=True,
@@ -117,7 +153,8 @@ def import_project(
         except Exception as exc:
             shutil.rmtree(dest_dir, ignore_errors=True)
             raise HTTPException(status_code=400, detail=f"Échec du clonage GitHub : {exc}") from exc
-        record = service.register_project(project_id, dest_dir, "github")
+        repo_name = cleaned_url.rstrip("/").removesuffix(".git").split("/")[-1] or project_id
+        record = service.register_project(project_id, dest_dir, "github", project_name=repo_name)
         return ImportProjectResponse(**record)
 
     raise HTTPException(
