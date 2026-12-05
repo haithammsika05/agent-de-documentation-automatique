@@ -24,8 +24,8 @@ if not project_id:
 
 st.caption(f"Projet actif : `{project_id}`")
 
-if "rag_messages" not in st.session_state:
-    st.session_state["rag_messages"] = []
+rag_history: dict[str, list[dict]] = st.session_state.setdefault("rag_history", {})
+project_messages = rag_history.setdefault(project_id, [])
 
 suggestions = [
     "Explique-moi ce projet",
@@ -42,7 +42,7 @@ prompt = st.chat_input("Posez votre question sur le projet analysé...")
 if not prompt and st.session_state.get("pending_question"):
     prompt = st.session_state.pop("pending_question")
 
-for msg in st.session_state["rag_messages"]:
+for msg in project_messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
         if msg.get("sources"):
@@ -52,7 +52,7 @@ for msg in st.session_state["rag_messages"]:
                     st.code(src.get("excerpt", ""), language="python")
 
 if prompt:
-    st.session_state["rag_messages"].append({"role": "user", "content": prompt})
+    project_messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
 
@@ -68,7 +68,7 @@ if prompt:
                     for src in sources:
                         st.markdown(f"- **`{src['file_path']}`** (lignes {src['start_line']}–{src['end_line']})")
                         st.code(src.get("excerpt", ""), language="python")
-            st.session_state["rag_messages"].append(
+            project_messages.append(
                 {"role": "assistant", "content": answer, "sources": sources}
             )
         except BackendUnavailableError as exc:
