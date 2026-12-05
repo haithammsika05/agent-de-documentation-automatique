@@ -10,3 +10,4 @@ pytest==8.3.4
 tree-sitter>=0.23.0
 tree-sitter-javascript>=0.23.0
 tree-sitter-typescript>=0.23.0
+openapi-spec-validator>=0.7.1
