@@ -1,20 +1,19 @@
 """Point d'entrée de l'application FastAPI AutoDoc AI."""
 
-import os
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import router as api_router
+from app.core.config import get_settings
 
 # Charge les variables d'environnement depuis le fichier .env (s'il existe)
 load_dotenv()
+settings = get_settings()
 
-APP_NAME = os.getenv("APP_NAME", "AutoDoc AI")
-APP_VERSION = os.getenv("APP_VERSION", "0.1.0")
-ALLOWED_ORIGINS = os.getenv(
-    "ALLOWED_ORIGINS", "http://localhost:8501,http://127.0.0.1:8501"
-).split(",")
+APP_NAME = settings.app_name
+APP_VERSION = settings.app_version
+ALLOWED_ORIGINS = settings.allowed_origins.split(",")
 
 app = FastAPI(
     title=APP_NAME,

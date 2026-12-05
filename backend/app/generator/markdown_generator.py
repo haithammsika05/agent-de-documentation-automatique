@@ -25,7 +25,8 @@ def generate_modules_markdown(
     for mod in extracted_code.get("modules", []):
         file_path = mod.get("file_path", "unknown")
         desc = llm.describe_module(mod)
-        lines.extend([f"## Module `{file_path}`", "", desc.summary, ""])
+        cit_str = f" — Sources : {', '.join(f'`{c}`' for c in desc.citations)}" if desc.citations else ""
+        lines.extend([f"## Module `{file_path}`", "", f"{desc.summary}{cit_str}", ""])
 
         imports = mod.get("imports", [])
         if imports:

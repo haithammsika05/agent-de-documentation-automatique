@@ -2,7 +2,10 @@
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from app.generator.llm_agent import LLMAgent
 
 
 class ProjectRAG:
@@ -45,7 +48,12 @@ class ProjectRAG:
                 )
         return len(self.chunks)
 
-    def ask(self, question: str, top_k: int = 3) -> dict[str, Any]:
+    def ask(
+        self,
+        question: str,
+        top_k: int = 3,
+        agent: "LLMAgent | None" = None,
+    ) -> dict[str, Any]:
         """Recherche les passages pertinents et retourne une réponse sourcée sans rien inventer."""
         if not self.chunks:
             return {
@@ -89,5 +97,21 @@ class ProjectRAG:
             f"- `{s['file_path']}` (lignes {s['start_line']}–{s['end_line']})"
             for s in sources
         ]
-        answer = "Éléments trouvés dans le code source du projet :\n" + "\n".join(summary_lines)
-        return {"answer": answer, "sources": sources}
+        fallback_answer = "Éléments trouvés dans le code source du projet :\n" + "\n".join(summary_lines)
+
+        if agent is not None and agent.is_llm_enabled():
+            context_blocks = "\n\n".join(
+                f"Source [{c['file_path']}:{c['start_line']}-{c['end_line']}]:\n{c['content'][:800]}"
+                for c in top_chunks
+            )
+            prompt = (
+                f"Question : {question}\n\n"
+                "Réponds de façon concise en français UNIQUEMENT à partir des extraits suivants, "
+                "et cite obligatoirement les fichiers et lignes au format [fichier:debut-fin] :\n\n"
+                f"{context_blocks}"
+            )
+            llm_reply = agent.generate_text(prompt)
+            if llm_reply and any(c["file_path"] in llm_reply for c in top_chunks):
+                return {"answer": llm_reply, "sources": sources}
+
+        return {"answer": fallback_answer, "sources": sources}
