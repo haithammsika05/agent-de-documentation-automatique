@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,7 @@ import matplotlib.pyplot as plt
 
 from evaluation.evaluate_rouge import (
     generate_backend_summaries,
-    is_ollama_available,
+    get_installed_ollama_models,
     load_d5_docstring_samples,
 )
 
@@ -54,8 +55,13 @@ def compute_bertscore(
     }
 
 
-def run_bertscore_evaluation(limit: int | None = None, model_type: str = DEFAULT_MODEL) -> dict[str, Any]:
-    """Exécute BERTScore sur D5_test et sauvegarde résultats et graphique."""
+def run_bertscore_evaluation(
+    limit: int | None = None,
+    model_type: str = DEFAULT_MODEL,
+    base_model: str | None = None,
+    finetuned_model: str | None = None,
+) -> dict[str, Any]:
+    """Exécute BERTScore sur D5_test (AST vs base vs affiné) et sauvegarde résultats et graphique."""
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     samples = load_d5_docstring_samples(limit=limit)
     references = [s["reference_doc"] for s in samples]
@@ -65,14 +71,20 @@ def run_bertscore_evaluation(limit: int | None = None, model_type: str = DEFAULT
         "deterministic_ast": compute_bertscore(preds_det, references, model_type=model_type)
     }
 
-    if is_ollama_available():
-        preds_llm = generate_backend_summaries(samples, provider="ollama", model_name="qwen2.5:3b")
-        configs["ollama_qwen2.5_3b"] = compute_bertscore(preds_llm, references, model_type=model_type)
-    else:
-        configs["ollama_qwen2.5_3b"] = {
-            "available": False,
-            "reason": "Serveur Ollama local inaccessible sur http://localhost:11434",
-        }
+    ollama_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+    installed = get_installed_ollama_models(ollama_url)
+    base_name = base_model or os.getenv("BASE_MODEL", "qwen2.5-coder:7b")
+    ft_name = finetuned_model or os.getenv("FINETUNED_MODEL", "autodoc-coder")
+
+    for label, target in [(f"base_model ({base_name})", base_name), (f"finetuned_model ({ft_name})", ft_name)]:
+        if installed and any(m == target or m.startswith(f"{target}:") for m in installed):
+            preds_llm = generate_backend_summaries(samples, provider="ollama", model_name=target)
+            configs[label] = compute_bertscore(preds_llm, references, model_type=model_type)
+        else:
+            configs[label] = {
+                "available": False,
+                "reason": f"Serveur Ollama inaccessible ou modèle `{target}` absent sur {ollama_url}",
+            }
 
     output = {
         "dataset": "D5_test (docstring_generation)",

@@ -5,10 +5,10 @@
   "projects": [
     {
       "project_name": "sample_python_project",
-      "python_files": 6,
-      "total_documentable_elements": 13,
-      "documented_before": 13,
-      "documented_after_autodoc": 13,
+      "python_files": 3,
+      "total_documentable_elements": 7,
+      "documented_before": 7,
+      "documented_after_autodoc": 7,
       "coverage_before_pct": 100.0,
       "coverage_after_pct": 100.0
     },

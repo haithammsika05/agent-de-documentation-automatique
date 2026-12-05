@@ -6,19 +6,18 @@
       "available": true,
       "metrics": {
         "count": 30,
-        "precision": 0.1251,
+        "precision": 0.104,
         "recall": 0.1042,
-        "f1": 0.1047
+        "f1": 0.0959
       }
     },
-    "ollama_qwen2.5_3b": {
-      "available": true,
-      "metrics": {
-        "count": 30,
-        "precision": 0.0549,
-        "recall": 0.111,
-        "f1": 0.0684
-      }
+    "base_model (qwen2.5-coder:7b)": {
+      "available": false,
+      "reason": "Serveur Ollama inaccessible ou modèle `qwen2.5-coder:7b` absent sur http://localhost:11434"
+    },
+    "finetuned_model (autodoc-coder)": {
+      "available": false,
+      "reason": "Serveur Ollama inaccessible ou modèle `autodoc-coder` absent sur http://localhost:11434"
     }
   },
   "samples_meta": [
