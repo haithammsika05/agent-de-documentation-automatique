@@ -1,0 +1,44 @@
+# DocuAgent fine-tuning configuration (LoRA / QLoRA on Qwen2.5-Coder).
+# Edited from the "Fine-Tuning" page or by hand. Paths are relative to the repository root.
+
+base_model: Qwen/Qwen2.5-Coder-1.5B-Instruct   # 1.5B fits a 6-8 GB GPU in QLoRA; use ...-7B-Instruct with >= 16 GB VRAM
+backend: auto            # auto | unsloth | peft   (auto = unsloth when installed, otherwise transformers + peft)
+method: qlora            # qlora (4-bit base) | lora (16-bit base)
+
+data:
+  train_file: training/data/train.jsonl
+  validation_file: training/data/validation.jsonl
+  max_seq_length: 4096
+  # chat template of the base model is applied by prepare_training.py
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+hyperparameters:
+  epochs: 3
+  learning_rate: 0.0002
+  per_device_batch_size: 2
+  gradient_accumulation_steps: 8
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  lr_scheduler: cosine
+  seed: 42
+  eval_steps: 50
+  save_steps: 100
+  logging_steps: 10
+
+requirements:            # checked by check_resources.py before any training starts
+  min_vram_gb: 6         # QLoRA 1.5B ~ 5-6 GB; QLoRA 7B ~ 12-16 GB
+  min_ram_gb: 12
+  min_disk_gb: 20
+
+output:
+  checkpoints_dir: training/checkpoints
+  logs_dir: training/logs
+  adapter_dir: training/checkpoints/docuagent-lora
+  merged_dir: models/docuagent-merged
+  gguf_file: models/docuagent-coder.Q4_K_M.gguf
+  ollama_model_name: docuagent-coder
