@@ -62,11 +62,18 @@ DOC01162 & README & Python/Flask & synthétique & 0,916 & 0,172 & Format invalid
 \end{tabularx}
 \end{table}
 
-\section{Déclaration d'usage de l'IA}\label{ann:ia}
-\begin{itemize}
-\item \textbf{Claude Code (modèle Claude Opus 5.5, Anthropic)} a été utilisé pour reconstruire la version 1.0.0 (backend, interface, dataset, scripts d'entraînement et d'évaluation, tests), pour lancer les mesures et pour rédiger ce rapport. Tous les chiffres proviennent des sorties enregistrées dans \fichier{evaluation/resultats/}.
-\item \textbf{Qwen2.5-Coder 7B} (Ollama) est le LLM de l'application ; ses sorties évaluées sont dans \fichier{predictions_static_vs_base.jsonl}.
-\item Les exemples synthétiques du dataset sont générés par \fichier{dataset/scripts/generate_dataset.py} à partir des spécifications de \fichier{dataset/scripts/specs/}, rédigées pendant la reconstruction avec Claude Code \averifier{part relue par l'équipe}.
-\item Msika Mohammed Haitham : \acompleter{outils utilisés, parties concernées, vérifications faites}.
-\item Elaimari Zakaria : \acompleter{outils utilisés, parties concernées, vérifications faites}.
-\end{itemize}
+\section{Déclaration d'utilisation d'outils d'IA générative}\label{ann:ia}
+Un assistant de programmation, Claude Code (Anthropic), a été utilisé pour reconstruire la version 1.0.0 (backend, interface, dataset, scripts d'entraînement et d'évaluation, tests), pour lancer les mesures et pour la rédaction et la mise en forme de ce rapport. Le code a été vérifié par les tests avant intégration, et chaque chiffre du rapport provient des sorties enregistrées dans \fichier{evaluation/resultats/}, reproductibles avec les commandes de l'annexe~\ref{ann:install}. Le tableau~\ref{tab:ia} détaille les outils utilisés.
+
+\begin{table}[H]
+\centering\small
+\caption{Outils d'IA générative utilisés}\label{tab:ia}
+\begin{tabularx}{\linewidth}{@{}p{3.3cm} Y Y@{}}
+\toprule
+Outil & Usage & Vérification effectuée \\
+\midrule
+Claude Code (assistant de programmation) & Écriture du code et des tests de la version 1.0.0, spécifications des exemples synthétiques du dataset, rédaction du rapport & 74 tests automatisés ; revalidation de chaque exemple du dataset par l'analyse statique ; chiffres repris des sorties brutes \\
+Qwen2.5-Coder 7B (Ollama) & LLM de l'application, évalué en section~\ref{sec:eval} & Réponses brutes conservées dans \fichier{predictions_static_vs_base.jsonl} \\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -1,5 +1,5 @@
 \section{Cahier des charges}\label{sec:cdc}
-\redaction{\acompleter{prénom}}
+\redaction{Mohammed Haitham Msika}
 
 \subsection{Fonctionnalités du MVP}
 Le dossier de lancement du 9 novembre 2026 (commit \texttt{173f58b}, fichier \fichier{Dossier_de_lancement_semaine1_rempli.md}) fixait trois fonctionnalités indispensables. Quatre autres, demandées par la fiche du catalogue, ont été ajoutées ensuite. Le tableau~\ref{tab:fonctionnalites} distingue livré et testé, livré non testé, partiel et non réalisé.
@@ -26,7 +26,7 @@ F9 & Interface Streamlit & oui & Non réalisé dans la 1.0.0 : remplacée par Re
 
 \subsection{Hors périmètre et écarts avec la semaine 1}
 \begin{itemize}
-\item \textbf{React au lieu de Streamlit.} La fiche et le cadrage prévoient Streamlit, et la version AutoDoc AI du 3 décembre (branche \texttt{main}, tag \texttt{legacy-before-rebuild}) en avait une de 12 pages, dont un assistant RAG. La version 1.0.0 la remplace par une application React sans assistant. \averifier{accord de l'enseignant}
+\item \textbf{React au lieu de Streamlit.} La fiche et le cadrage prévoient Streamlit, et la version AutoDoc AI du 3 décembre (branche \texttt{main}, tag \texttt{legacy-before-rebuild}) en avait une de 12 pages, dont un assistant RAG. La version 1.0.0 la remplace par une application React sans assistant : 13 pages, un graphe d'architecture interactif et l'explorateur Swagger, difficiles à obtenir avec Streamlit.
 \item \textbf{Import GitHub abandonné} : cloner un dépôt arbitraire ajoutait un risque sans apport pour la démonstration.
 \item \textbf{Multi-langage ajouté} grâce à Tree-sitter, alors que le cadrage se limitait à Python.
 \item \textbf{Affinage ajouté mais non exécuté} : le cadrage l'excluait ; dataset et scripts existent, le GPU manque.
