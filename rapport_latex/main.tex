@@ -1,0 +1,122 @@
+% Compte rendu de projet N°14 -- Agent de documentation automatique de projets logiciels
+% Compilation : latexmk -pdf main.tex (ou Overleaf, pdfLaTeX ; bibliographie via bibtex)
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[margin=2.5cm,headheight=14pt]{geometry}
+\usepackage{setspace}
+\setstretch{1.1}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{listings}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{siunitx}
+\sisetup{locale=FR,group-minimum-digits=4}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=3pt}
+\usepackage[backend=bibtex,style=numeric,sorting=none]{biblatex}
+\addbibresource{references.bib}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\setlength{\emergencystretch}{2.5em}
+\Urlmuskip=0mu\relax
+
+\newcommand{\fichier}{\nolinkurl}
+\newcommand{\acompleter}[1]{\textcolor{red!70!black}{[à compléter : #1]}}
+\newcommand{\averifier}[1]{\textcolor{orange!80!black}{[à vérifier : #1]}}
+\newcommand{\redaction}[1]{\noindent\textit{Rédaction : #1}\par\smallskip}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\captionsetup{font=small,labelfont=bf}
+\lstset{basicstyle=\ttfamily\footnotesize,frame=single,breaklines=true,columns=fullflexible,
+        keywordstyle=\color{blue!60!black},commentstyle=\color{gray},showstringspaces=false,
+        backgroundcolor=\color{gray!6},aboveskip=4pt,belowskip=2pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Msika / Elaimari -- Agent de documentation automatique de projets logiciels}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\begin{document}
+
+% ------------------------------------------------------------------ page de garde
+\pagenumbering{Alph}
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \draw[line width=1.2pt] ($(current page.north west)+(1.8cm,-1.8cm)$) rectangle ($(current page.south east)+(-1.8cm,1.8cm)$);
+\end{tikzpicture}
+\centering
+\vspace*{0.4cm}
+\IfFileExists{figures/logo_emsi.png}{\includegraphics[height=2.2cm]{figures/logo_emsi.png}}%
+{\fbox{\parbox[c][2cm][c]{5cm}{\centering\small Logo EMSI\\ \acompleter{figures/logo\_emsi.png}}}}
+
+\vspace{0.6cm}
+{\large\textbf{EMSI}}\\[2pt]
+Génie IA-DATA Science \averifier{intitulé exact de la filière}\\[2pt]
+Développement et déploiement d'applications intelligentes
+
+\vspace{0.9cm}
+{\large Compte rendu de projet -- Projet N\textsuperscript{o}\,14 du catalogue}\\[0.5cm]
+{\LARGE\bfseries Agent de documentation automatique\\[4pt] de projets logiciels}\\[0.4cm]
+{\large\itshape De l'analyse du code à la documentation à jour}
+
+\vspace{1.1cm}
+Réalisé par le binôme\\[6pt]
+{\small\begin{tabular}{lll}
+\toprule
+Membre & GitHub & Rôle principal \\
+\midrule
+Msika Mohammed Haitham & haithammsika05 & \acompleter{rôle} \\
+Elaimari Zakaria & elaimarizakaria36-png \averifier{compte} & \acompleter{rôle} \\
+\bottomrule
+\end{tabular}}
+
+\vspace{0.9cm}
+{\small\begin{tabular}{>{\bfseries}l>{\raggedright\arraybackslash}p{10.5cm}}
+Enseignant & Abderrahim Larhlimi \averifier{nom} \\
+Dépôt & \url{https://github.com/haithammsika05/agent-de-documentation-automatique} \\
+Version rendue & DocuAgent AI 1.0.0 (\fichier{backend/app/core/config.py}) \\
+ & \averifier{version 1.0.0 non committée au 6/12/2026} \\
+Date de remise & \acompleter{date} \\
+\end{tabular}}
+\vfill
+\end{titlepage}
+
+\pagenumbering{roman}
+\input{sections/00_resume}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\input{sections/01_introduction}
+\input{sections/02_cahier_des_charges}
+\input{sections/03_donnees}
+\input{sections/04_architecture}
+\input{sections/05_implementation}
+\input{sections/06_qualite}
+\input{sections/07_evaluation}
+\input{sections/08_securite}
+\input{sections/09_gestion_projet}
+\input{sections/10_conclusion}
+
+\nocite{*}
+\printbibliography[heading=bibintoc,title={Références}]
+
+\appendix
+\input{sections/annexes}
+
+\end{document}

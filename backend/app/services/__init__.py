@@ -1,1 +1,1 @@
-"""Package des services applicatifs."""
+"""DocuAgent AI backend package."""
