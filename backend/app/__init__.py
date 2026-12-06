@@ -1,1 +1,1 @@
-"""Package principal du backend AutoDoc AI."""
+"""DocuAgent AI backend package."""

@@ -1,142 +1,122 @@
-"""Découpage par projet (train / validation / test) sans fuite de données."""
+"""Step 5 — Split verified examples into train / validation / test (80 / 10 / 10) without leakage.
+
+Examples that share any ``group_keys`` entry (same authored spec rendered in several languages, same GitHub
+repository, same API resource cluster…) are merged into one connected component with union-find, and a whole
+component always goes to a single split.  Components are assigned greedily, largest first, to the split whose
+per-task count is furthest below its target, so every task type is represented in each split.
+
+A leakage check then verifies that no group key and no identical input appears in two splits.
+
+processed/validated.jsonl → splits/train.jsonl, splits/validation.jsonl, splits/test.jsonl, splits/split_report.json
+"""
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import random
 from collections import Counter, defaultdict
-from pathlib import Path
-from typing import Any
 
-from dataset.scripts.clean_data import DATASET_FILES, load_jsonl, write_jsonl
+from dataset.scripts.common import PROCESSED, SPLITS, read_jsonl, write_json, write_jsonl
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DATASET_DIR = PROJECT_ROOT / "dataset"
-
-TARGET_RATIOS = {"train": 0.70, "validation": 0.15, "test": 0.15}
+RATIOS = {"train": 0.8, "validation": 0.1, "test": 0.1}
 
 
-def assign_repo_splits(
-    records: list[dict[str, Any]],
-    ratios: dict[str, float] | None = None,
-    fixed_test_repos: set[str] | None = None,
-) -> dict[str, str]:
-    """Assigne chaque dépôt (`repo`) à exactement un split en ciblant 70/15/15."""
-    target = ratios or TARGET_RATIOS
-    repo_counts: Counter[str] = Counter(str(r["repo"]) for r in records if r.get("repo"))
-    total = sum(repo_counts.values()) or 1
+class UnionFind:
+    def __init__(self, n: int) -> None:
+        self.parent = list(range(n))
 
-    mapping: dict[str, str] = {}
-    split_counts: dict[str, int] = {"train": 0, "validation": 0, "test": 0}
+    def find(self, x: int) -> int:
+        while self.parent[x] != x:
+            self.parent[x] = self.parent[self.parent[x]]
+            x = self.parent[x]
+        return x
 
-    # Pré-assigner d'éventuels dépôts réservés au test indépendant
-    for repo in sorted(fixed_test_repos or set()):
-        if repo in repo_counts:
-            mapping[repo] = "test"
-            split_counts["test"] += repo_counts[repo]
-
-    remaining_repos = sorted(
-        (r for r in repo_counts if r not in mapping),
-        key=lambda r: (-repo_counts[r], r),
-    )
-
-    for repo in remaining_repos:
-        count = repo_counts[repo]
-        best_split = min(
-            ("train", "validation", "test"),
-            key=lambda sp: (
-                (split_counts[sp] + count) / total - target[sp],
-                sp != "train",
-            ),
-        )
-        mapping[repo] = best_split
-        split_counts[best_split] += count
-
-    return mapping
+    def union(self, a: int, b: int) -> None:
+        ra, rb = self.find(a), self.find(b)
+        if ra != rb:
+            self.parent[rb] = ra
 
 
-def apply_repo_splits(
-    records: list[dict[str, Any]], repo_to_split: dict[str, str]
-) -> list[dict[str, Any]]:
-    """Applique la correspondance `repo -> split` aux enregistrements."""
-    updated: list[dict[str, Any]] = []
-    for row in records:
-        new_row = dict(row)
-        repo = str(new_row.get("repo", ""))
-        if repo in repo_to_split:
-            new_row["split"] = repo_to_split[repo]
-        updated.append(new_row)
-    return updated
+def components(rows: list[dict]) -> list[list[int]]:
+    uf = UnionFind(len(rows))
+    owner: dict[str, int] = {}
+    for i, r in enumerate(rows):
+        keys = list(r.get("group_keys") or []) + [f"input:{hashlib.sha256(r['input'].encode()).hexdigest()}"]
+        for k in keys:
+            if k in owner:
+                uf.union(owner[k], i)
+            else:
+                owner[k] = i
+    groups: dict[int, list[int]] = defaultdict(list)
+    for i in range(len(rows)):
+        groups[uf.find(i)].append(i)
+    return list(groups.values())
 
 
-def verify_no_project_leakage(records: list[dict[str, Any]]) -> dict[str, list[str]]:
-    """Vérifie qu'aucun dépôt n'apparaît dans plusieurs splits simultanément."""
-    repos_per_split: dict[str, set[str]] = defaultdict(set)
-    for row in records:
-        repo = str(row.get("repo", "")).strip()
-        split = str(row.get("split", "")).strip()
-        if repo and split:
-            repos_per_split[split].add(repo)
+def split(rows: list[dict], seed: int = 42) -> dict[str, list[dict]]:
+    rng = random.Random(seed)
+    comps = components(rows)
+    rng.shuffle(comps)
+    comps.sort(key=len, reverse=True)
+    task_total = Counter(r["task_type"] for r in rows)
+    target = {s: {t: n * ratio for t, n in task_total.items()} for s, ratio in RATIOS.items()}
+    have = {s: Counter() for s in RATIOS}
+    size = Counter()
+    out: dict[str, list[dict]] = {s: [] for s in RATIOS}
+    total = len(rows)
+    for comp in comps:
+        tasks = Counter(rows[i]["task_type"] for i in comp)
 
-    overlaps = {
-        "train_validation": sorted(repos_per_split["train"] & repos_per_split["validation"]),
-        "train_test": sorted(repos_per_split["train"] & repos_per_split["test"]),
-        "validation_test": sorted(repos_per_split["validation"] & repos_per_split["test"]),
-    }
-    return overlaps
+        def deficit(s: str) -> float:
+            if size[s] + len(comp) > RATIOS[s] * total * 1.15 + 2 and s != "train":
+                return float("-inf")
+            return sum((target[s][t] - have[s][t]) / max(target[s][t], 1) * n for t, n in tasks.items())
+
+        best = max(RATIOS, key=deficit)
+        for i in comp:
+            out[best].append(rows[i])
+        have[best].update(tasks)
+        size[best] += len(comp)
+    for s in out:
+        out[s].sort(key=lambda r: r["id"])
+    return out
 
 
-def split_all_datasets(dataset_dir: Path, recompute: bool = False) -> dict[str, Any]:
-    """Vérifie ou recalcule les splits par projet sur D1..D4 et synchronise D5."""
-    d1_path = dataset_dir / DATASET_FILES["D1"]
-    d2_path = dataset_dir / DATASET_FILES["D2"]
-    d3_path = dataset_dir / DATASET_FILES["D3"]
-    d4_path = dataset_dir / DATASET_FILES["D4"]
-    d5_path = dataset_dir / DATASET_FILES["D5"]
-
-    d1_rows = load_jsonl(d1_path)
-    d2_rows = load_jsonl(d2_path)
-    d3_rows = load_jsonl(d3_path)
-    d4_rows = load_jsonl(d4_path)
-    d5_rows = load_jsonl(d5_path)
-
-    if recompute:
-        test_repos = {str(r["repo"]) for r in d5_rows if r.get("repo")}
-        repo_map = assign_repo_splits(d1_rows + d2_rows + d3_rows + d4_rows, fixed_test_repos=test_repos)
-        d1_rows = apply_repo_splits(d1_rows, repo_map)
-        d2_rows = apply_repo_splits(d2_rows, repo_map)
-        d3_rows = apply_repo_splits(d3_rows, repo_map)
-        d4_rows = apply_repo_splits(d4_rows, repo_map)
-
-        write_jsonl(d1_path, d1_rows)
-        write_jsonl(d2_path, d2_rows)
-        write_jsonl(d3_path, d3_rows)
-        write_jsonl(d4_path, d4_rows)
-
-    summary: dict[str, Any] = {}
-    for name, rows in [("D1", d1_rows), ("D2", d2_rows), ("D3", d3_rows), ("D4", d4_rows)]:
-        counts = Counter(r.get("split") for r in rows)
-        overlaps = verify_no_project_leakage(rows)
-        summary[name] = {
-            "total": len(rows),
-            "splits": dict(counts),
-            "leakage": overlaps,
-        }
-    return summary
+def leakage(splits: dict[str, list[dict]]) -> dict:
+    seen_keys: dict[str, str] = {}
+    seen_inputs: dict[str, str] = {}
+    key_leaks, input_leaks = [], []
+    for name, rows in splits.items():
+        for r in rows:
+            for k in r.get("group_keys") or []:
+                if seen_keys.setdefault(k, name) != name:
+                    key_leaks.append(k)
+            h = hashlib.sha256(r["input"].encode()).hexdigest()
+            if seen_inputs.setdefault(h, name) != name:
+                input_leaks.append(r["id"])
+    return {"group_key_leaks": sorted(set(key_leaks)), "identical_input_leaks": input_leaks,
+            "ok": not key_leaks and not input_leaks}
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Contrôle et découpage par projet des datasets AutoDoc AI.")
-    parser.add_argument("--dataset-dir", type=Path, default=DEFAULT_DATASET_DIR)
-    parser.add_argument(
-        "--recompute",
-        action="store_true",
-        help="Recalcule l'attribution train/validation/test par dépôt (sinon vérifie les splits existants).",
-    )
-    args = parser.parse_args()
-
-    summary = split_all_datasets(args.dataset_dir, recompute=args.recompute)
-    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    ap = argparse.ArgumentParser(description="Split the verified dataset 80/10/10 without leakage")
+    ap.add_argument("--seed", type=int, default=42)
+    args = ap.parse_args()
+    rows = [r for r in read_jsonl(PROCESSED / "validated.jsonl") if r.get("verified")]
+    parts = split(rows, args.seed)
+    for name, part in parts.items():
+        write_jsonl(SPLITS / f"{name}.jsonl", part)
+    check = leakage(parts)
+    report = {"total": len(rows), "sizes": {k: len(v) for k, v in parts.items()},
+              "ratios": {k: round(len(v) / max(len(rows), 1), 3) for k, v in parts.items()},
+              "by_task": {k: dict(Counter(r["task_type"] for r in v)) for k, v in parts.items()},
+              "components": len(components(rows)), "leakage": check, "seed": args.seed}
+    write_json(SPLITS / "split_report.json", report)
+    print(json.dumps({k: report[k] for k in ("total", "sizes", "ratios", "components")} | {"leakage_ok": check["ok"]}, indent=2))
+    if not check["ok"]:
+        raise SystemExit("Leakage detected between splits")
 
 
 if __name__ == "__main__":

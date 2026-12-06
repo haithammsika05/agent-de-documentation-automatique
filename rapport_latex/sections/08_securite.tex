@@ -1,0 +1,32 @@
+\section{Sécurité, éthique et limites}\label{sec:securite}
+\redaction{Mohammed Haitham Msika}
+
+\begin{table}[H]
+\centering\small
+\caption{Risques identifiés et mesures en place dans la version 1.0.0}\label{tab:risques}
+\begin{tabularx}{\linewidth}{@{}p{3.3cm}Y p{2.3cm}@{}}
+\toprule
+Risque & Mesure & État \\
+\midrule
+Archive malveillante (traversée, lien symbolique, bombe ZIP) & \texttt{safe\_extract\_zip} vérifie chaque entrée et le taux de compression (\fichier{backend/app/core/security.py}) & Livré et testé \\
+Exécution du code importé & Analyse statique uniquement (\texttt{ast}, Tree-sitter) ; aucun \texttt{import} ni sous-processus sur le projet & Livré et testé \\
+Hallucinations du LLM & Faits issus de l'analyse ; paramètres et exceptions inventés écartés (\texttt{rejected}) ; repli statique & Livré et testé \\
+Secrets du projet envoyés au LLM & Le LLM est local (Ollama) : le code ne quitte pas la machine. Aucun filtrage des secrets avant le prompt & Partiel \\
+Injection de prompt dans les commentaires du code & Sortie JSON vérifiée contre les faits ; le texte libre d'une description n'est pas contrôlé & Partiel \\
+Écrasement du README & Fusion entre marqueurs, diff obligatoire, sauvegarde avant écriture & Livré et testé \\
+Licences du dataset & Seules MIT, BSD-3-Clause et Apache-2.0 retenues ; licence et provenance gardées par exemple & Livré \\
+Données personnelles du dataset & 2 adresses e-mail masquées au nettoyage & Livré \\
+Fuite entre entraînement et test & Partition par groupes d'origine, contrôle automatique & Livré et testé \\
+Accès à l'API & Aucune authentification ; CORS limité à l'interface locale & Non réalisé \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Limites connues}
+\begin{itemize}
+\item L'outil est mono-utilisateur et local ; il ne doit pas être exposé sur un réseau sans authentification.
+\item Les descriptions de comportement rédigées par le LLM ne sont pas vérifiables contre le code ; elles doivent être relues.
+\item La détection d'endpoints repose sur des règles par framework : une route déclarée de façon dynamique n'est pas vue.
+\item Le dataset est synthétique à \SI{81}{\percent} ; un modèle affiné dessus apprendrait d'abord le format de l'équipe.
+\item Les outils d'IA utilisés pendant le développement sont déclarés en annexe~\ref{ann:ia}.
+\end{itemize}
