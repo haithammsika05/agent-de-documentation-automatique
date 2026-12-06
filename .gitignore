@@ -40,3 +40,5 @@ training/checkpoints/
 training/logs/
 node_modules/
 frontend/dist/
+
+.claude/
