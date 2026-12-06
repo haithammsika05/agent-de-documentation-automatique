@@ -37,4 +37,4 @@ You can also use `scripts\setup.ps1` and then `scripts\start.ps1`, or Docker wit
 ## Honest status
 - **Dataset:** 1,214 verified examples. This is **below the 1,500 target**; see `dataset/reports/quality_report.md`.
 - **Fine-tuning:** no fine-tuning has been run. This machine has no CUDA GPU, so the scripts refuse to start and only `--dry-run` works here.
-- **Evaluation:** only the static baseline is measured. The Ollama base and fine-tuned modes are reported as `not_run` while their models are unavailable.
+- **Evaluation:** the static mode and the base Ollama model (`qwen2.5-coder:7b`, not fine-tuned, on CPU) were compared on 7 stratified test cases (one per task, seed 42). The base model scored 0 on every fact metric (parameters, endpoints, drift) and took about 188 s per case; the static mode is the reference baseline (fact scores of 1.0 by construction). The static mode was also run on all 121 test cases. The fine-tuned mode is reported as `not_run`, because no fine-tuned model exists. Raw outputs: `rapport_latex/evaluation/resultats/`.

@@ -74,7 +74,6 @@ git_log.txt, git_shortlog.txt        planning réalisé et contributions
 À VÉRIFIER (en orange dans le PDF)
 ----------------------------------
 - Intitulé exact de la filière ; nom de l'enseignant ; compte GitHub de Zakaria
-- Version 1.0.0 non committée au 6/12/2026 : committer avant la remise
 - Accord de l'enseignant pour React au lieu de Streamlit (section 2)
 - Part des spécifications du dataset relue par l'équipe (annexe D)
 - references.bib : les liens n'ont pas été rouverts pendant la rédaction
