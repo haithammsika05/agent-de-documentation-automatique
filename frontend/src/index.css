@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, Consolas, monospace;
+  --color-night-950: #050816;
+  --color-night-900: #0a1024;
+  --color-night-800: #111a36;
+  --color-night-700: #1a2550;
+  --color-night-600: #26336b;
+  --color-violet-glow: #8b5cf6;
+  --animate-fade-in: fade-in 0.35s ease-out both;
+  --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+html, body, #root { height: 100%; }
+body {
+  @apply bg-night-950 text-slate-200 antialiased;
+  background-image:
+    radial-gradient(1200px 600px at 85% -10%, rgba(139, 92, 246, 0.18), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(59, 130, 246, 0.14), transparent 60%);
+  background-attachment: fixed;
+}
+
+.glass {
+  @apply rounded-2xl border border-white/[0.07] bg-night-900/60 backdrop-blur-xl;
+  box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 20px 40px -24px rgba(0, 0, 0, 0.6);
+}
+.text-gradient {
+  @apply bg-gradient-to-r from-violet-300 via-fuchsia-300 to-sky-300 bg-clip-text text-transparent;
+}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.25); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Markdown rendering */
+.prose-doc { @apply text-sm leading-relaxed text-slate-300; }
+.prose-doc h1 { @apply mb-4 mt-2 text-2xl font-semibold text-white; }
+.prose-doc h2 { @apply mb-3 mt-8 border-b border-white/10 pb-2 text-xl font-semibold text-white; }
+.prose-doc h3 { @apply mb-2 mt-6 text-lg font-semibold text-violet-200; }
+.prose-doc h4 { @apply mb-2 mt-4 font-semibold text-slate-100; }
+.prose-doc p { @apply my-3; }
+.prose-doc ul { @apply my-3 list-disc space-y-1 pl-6; }
+.prose-doc ol { @apply my-3 list-decimal space-y-1 pl-6; }
+.prose-doc a { @apply text-violet-300 underline-offset-2 hover:underline; }
+.prose-doc code { @apply rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[0.85em] text-violet-200; }
+.prose-doc pre { @apply my-4 overflow-x-auto rounded-xl border border-white/10 bg-night-950/80 p-4; }
+.prose-doc pre code { @apply bg-transparent p-0 text-slate-200; }
+.prose-doc table { @apply my-4 w-full border-collapse overflow-hidden text-left text-[13px]; }
+.prose-doc th { @apply border-b border-white/10 bg-white/[0.03] px-3 py-2 font-medium text-slate-100; }
+.prose-doc td { @apply border-b border-white/[0.05] px-3 py-2 align-top; }
+.prose-doc hr { @apply my-6 border-white/10; }
+.prose-doc blockquote { @apply border-l-2 border-violet-500/50 pl-4 text-slate-400; }
