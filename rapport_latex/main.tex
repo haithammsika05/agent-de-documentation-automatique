@@ -1,11 +1,12 @@
 % Compte rendu de projet N°14 -- Agent de documentation automatique de projets logiciels
-% Compilation : latexmk -pdf main.tex (ou Overleaf, pdfLaTeX ; bibliographie via bibtex)
+% Compilation : tectonic -X compile main.tex  (ou latexmk -pdf main.tex ; bibliographie via bibtex)
 \documentclass[11pt,a4paper]{article}
 
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
 \usepackage[french]{babel}
+\frenchsetup{IndentFirst=false}
 \usepackage[margin=2.5cm,headheight=14pt]{geometry}
 \usepackage{setspace}
 \setstretch{1.1}
@@ -26,6 +27,7 @@
 \sisetup{locale=FR,group-minimum-digits=4}
 \usepackage{enumitem}
 \setlist{itemsep=1pt,topsep=3pt}
+\usepackage[titles]{tocloft}
 \usepackage[backend=bibtex,style=numeric,sorting=none]{biblatex}
 \addbibresource{references.bib}
 \usepackage{xurl}
@@ -33,74 +35,103 @@
 \setlength{\emergencystretch}{2.5em}
 \Urlmuskip=0mu\relax
 
+\hypersetup{
+  pdftitle={Agent de documentation automatique de projets logiciels -- Compte rendu de projet},
+  pdfauthor={Mohammed Haitham Msika, Zakaria Elaimari},
+  pdfsubject={Projet N°14 -- Développement et déploiement d'applications intelligentes, EMSI},
+  pdfkeywords={génération de documentation, analyse statique, OpenAPI, LLM local, Ollama}}
+
 \newcommand{\fichier}{\nolinkurl}
-\newcommand{\acompleter}[1]{\textcolor{red!70!black}{[à compléter : #1]}}
-\newcommand{\averifier}[1]{\textcolor{orange!80!black}{[à vérifier : #1]}}
-\newcommand{\redaction}[1]{\noindent\textit{Rédaction : #1}\par\smallskip}
+\makeatletter
+\newcommand{\redaction}[1]{\noindent\textit{Rédaction : #1}\par\medskip\@afterindentfalse\@afterheading}
+\makeatother
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 
-\captionsetup{font=small,labelfont=bf}
+% Légendes au format de l'exemple : « TABLEAU 1 – ... », « FIGURE 1 – ... », « EXTRAIT 1 – ... »
+\addto\captionsfrench{\renewcommand{\tablename}{Tableau}\renewcommand{\figurename}{Figure}}
+\captionsetup{font=small,labelfont=sc,labelsep=endash,justification=centering}
+\captionsetup[table]{position=top,skip=4pt}
+\captionsetup[subfigure]{labelfont=rm,labelformat=parens,labelsep=space,font=footnotesize}
+\newcounter{extrait}
+\newcommand{\extrait}[1]{\refstepcounter{extrait}\par\vspace{2pt}%
+  {\centering\small\textsc{Extrait~\theextrait} -- #1\par}\vspace{6pt}}
+
 \lstset{basicstyle=\ttfamily\footnotesize,frame=single,breaklines=true,columns=fullflexible,
         keywordstyle=\color{blue!60!black},commentstyle=\color{gray},showstringspaces=false,
-        backgroundcolor=\color{gray!6},aboveskip=4pt,belowskip=2pt}
+        backgroundcolor=\color{gray!6},aboveskip=6pt,belowskip=2pt}
+
+% Table des matières compacte (une page)
+\setlength{\cftbeforesecskip}{1pt}
+\setlength{\cftbeforetoctitleskip}{0pt}
+\setlength{\cftaftertoctitleskip}{8pt}
+\setlength{\cftbeforesubsecskip}{0pt}
+\renewcommand{\cftsecfont}{\bfseries\small}
+\renewcommand{\cftsecpagefont}{\bfseries\small}
+\renewcommand{\cftsubsecfont}{\small}
+\renewcommand{\cftsubsecpagefont}{\small}
+\renewcommand{\cftdotsep}{1.5}
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\small Msika / Elaimari -- Agent de documentation automatique de projets logiciels}
+\fancyhead[L]{\small Msika / Elaimari}
+\fancyhead[R]{\small DocuAgent AI --- agent de documentation automatique}
 \fancyfoot[C]{\thepage}
-\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrulewidth}{0.8pt}
 
 \begin{document}
 
 % ------------------------------------------------------------------ page de garde
-\pagenumbering{Alph}
 \begin{titlepage}
 \thispagestyle{empty}
 \begin{tikzpicture}[remember picture,overlay]
-  \draw[line width=1.2pt] ($(current page.north west)+(1.8cm,-1.8cm)$) rectangle ($(current page.south east)+(-1.8cm,1.8cm)$);
+  \draw[line width=0.8pt] ($(current page.north west)+(1.3cm,-1.3cm)$) rectangle ($(current page.south east)+(-1.3cm,1.3cm)$);
+  \draw[line width=0.5pt] ($(current page.north west)+(1.5cm,-1.5cm)$) rectangle ($(current page.south east)+(-1.5cm,1.5cm)$);
 \end{tikzpicture}
 \centering
-\vspace*{0.4cm}
-\IfFileExists{figures/logo_emsi.png}{\includegraphics[height=2.2cm]{figures/logo_emsi.png}}%
-{\fbox{\parbox[c][2cm][c]{5cm}{\centering\small Logo EMSI\\ \acompleter{figures/logo\_emsi.png}}}}
+\vspace*{0.3cm}
+\includegraphics[height=1.9cm]{figures/logo_emsi.png}
 
-\vspace{0.6cm}
-{\large\textbf{EMSI}}\\[2pt]
-Génie IA-DATA Science \averifier{intitulé exact de la filière}\\[2pt]
-Développement et déploiement d'applications intelligentes
+\vspace{0.8cm}
+EMSI\\[8pt]
+{\small Génie IA-DATA}
 
-\vspace{0.9cm}
-{\large Compte rendu de projet -- Projet N\textsuperscript{o}\,14 du catalogue}\\[0.5cm]
-{\LARGE\bfseries Agent de documentation automatique\\[4pt] de projets logiciels}\\[0.4cm]
-{\large\itshape De l'analyse du code à la documentation à jour}
+\vspace{1.3cm}
+{\large\textsc{Développement et déploiement d'applications intelligentes}}\\[10pt]
+{\small Compte rendu de projet --- Projet N\textsuperscript{o}\,14 du catalogue}
 
 \vspace{1.1cm}
-Réalisé par le binôme\\[6pt]
-{\small\begin{tabular}{lll}
+\rule{0.85\linewidth}{0.5pt}\\[0.8cm]
+{\huge DocuAgent AI\\[6pt] \LARGE Agent de documentation automatique}\\[0.45cm]
+{\itshape De l'analyse du code à une documentation qui reste à jour}\\[0.7cm]
+\rule{0.85\linewidth}{0.5pt}
+
+\vspace{1.4cm}
+{\bfseries Réalisé par le binôme}\\[8pt]
+{\small\begin{tabular}{p{4.6cm}p{4.2cm}p{4.6cm}}
 \toprule
-Membre & GitHub & Rôle principal \\
+\textbf{Membre} & \textbf{GitHub} & \textbf{Rôle principal} \\
 \midrule
-Msika Mohammed Haitham & haithammsika05 & \acompleter{rôle} \\
-Elaimari Zakaria & elaimarizakaria36-png \averifier{compte} & \acompleter{rôle} \\
+Msika Mohammed Haitham & haithammsika05 & Backend, LLM et dataset \\
+Elaimari Zakaria & elaimarizakaria36-png & Analyse d'API, interface et évaluation \\
 \bottomrule
 \end{tabular}}
 
-\vspace{0.9cm}
-{\small\begin{tabular}{>{\bfseries}l>{\raggedright\arraybackslash}p{10.5cm}}
-Enseignant & Abderrahim Larhlimi \averifier{nom} \\
-Dépôt & \url{https://github.com/haithammsika05/agent-de-documentation-automatique} \\
-Version rendue & DocuAgent AI 1.0.0 (\fichier{backend/app/core/config.py}) \\
- & commit \texttt{7bd6b81}, branche \texttt{docuagent-1.0.0} \\
-Date de remise & \acompleter{date} \\
-\end{tabular}}
 \vfill
+{\small\begin{tabular}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{11.5cm}@{}}
+Enseignant & Abderrahim Larhlimi \\
+Dépôt & {\footnotesize\nolinkurl{https://github.com/haithammsika05/agent-de-documentation-automatique}} \\
+Version rendue & DocuAgent AI 1.0.0 (commit \texttt{7bd6b81}) \\
+Date de remise & 07/12/2026 \\
+\end{tabular}}
+\vspace*{0.6cm}
 \end{titlepage}
 
-\pagenumbering{roman}
-\input{sections/00_resume}
-\tableofcontents
-\clearpage
 \pagenumbering{arabic}
+\setcounter{page}{1}
+\input{sections/00_resume}
+\clearpage
+{\setstretch{1.0}\tableofcontents}
+\clearpage
 
 \input{sections/01_introduction}
 \input{sections/02_cahier_des_charges}
