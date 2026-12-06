@@ -1,0 +1,36 @@
+\section{Cahier des charges}\label{sec:cdc}
+\redaction{Mohammed Haitham Msika}
+
+\subsection{Fonctionnalités du MVP}
+Le dossier de lancement du 9 novembre 2026 (commit \texttt{173f58b}, fichier \fichier{Dossier_de_lancement_semaine1_rempli.md}) fixait trois fonctionnalités indispensables. Quatre autres, demandées par la fiche du catalogue, ont été ajoutées ensuite. Le tableau~\ref{tab:fonctionnalites} distingue livré et testé, livré non testé, partiel et non réalisé.
+
+\begin{table}[H]
+\centering\small
+\caption{Fonctionnalités prévues en semaine 1 et état à la livraison (version 1.0.0)}\label{tab:fonctionnalites}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{4.3cm}cY@{}}
+\toprule
+N\textsuperscript{o} & Fonctionnalité & Prévue S1 & État final \\
+\midrule
+F1 & Analyse du code : fichiers, imports, fonctions, classes, docstrings, routes & oui (Python) & Livrée et testée pour Python, JavaScript, TypeScript, Java ; routes FastAPI, Flask, Django, Express, Spring Boot \\
+F2 & Génération du README & oui & Livrée et testée : fusion entre marqueurs \texttt{docuagent:start/end}, diff, sauvegarde \\
+F3 & Documentation de l'API & oui (Markdown) & Livrée et testée en Markdown et OpenAPI 3.0.3~\cite{openapi303} JSON/YAML validé \\
+F4 & Documentation des modules, classes, fonctions & non & Livrée et testée \\
+F5 & Architecture : graphe et Mermaid & non & Livrée et testée \\
+F6 & Détection des écarts et surveillance Watchdog & non & Livrée et testée (13 tests) ; surveillance livrée non testée automatiquement \\
+F7 & Dataset d'affinage et affinage LoRA/QLoRA & non (exclu) & Partiel : \num{1214} exemples sur \num{1500} ; scripts livrés, entraînement non réalisé \\
+F8 & Import par URL GitHub & oui & Non réalisé dans la 1.0.0 (ZIP seulement) \\
+F9 & Interface Streamlit & oui & Non réalisé dans la 1.0.0 : remplacée par React (13 pages) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Hors périmètre et écarts avec la semaine 1}
+\begin{itemize}
+\item \textbf{React au lieu de Streamlit.} La fiche et le cadrage prévoient Streamlit, et la version AutoDoc AI du 3 décembre (branche \texttt{main}, tag \texttt{legacy-before-rebuild}) en avait une de 12 pages, dont un assistant RAG. La version 1.0.0 la remplace par une application React sans assistant : 13 pages, un graphe d'architecture interactif et l'explorateur Swagger, difficiles à obtenir avec Streamlit.
+\item \textbf{Import GitHub abandonné} : cloner un dépôt arbitraire ajoutait un risque sans apport pour la démonstration.
+\item \textbf{Multi-langage ajouté} grâce à Tree-sitter, alors que le cadrage se limitait à Python.
+\item \textbf{Affinage ajouté mais non exécuté} : le cadrage l'excluait ; dataset et scripts existent, le GPU manque.
+\item \textbf{Persistance ajoutée} : une base SQLite conserve projets, analyses, documents, rapports d'écarts et historique.
+\item \textbf{Jeu de test} : les 20 cas prévus à la main sont remplacés par la partition de test du dataset (121 cas) et 74 tests automatisés.
+\end{itemize}
+Hors périmètre assumé : exécution du code importé, modification du code source, dépôts privés, autres langages, authentification, multi-utilisateur, déploiement public.

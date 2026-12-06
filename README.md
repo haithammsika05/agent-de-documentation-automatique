@@ -1,63 +1,40 @@
-# AutoDoc AI — Agent intelligent de documentation automatique
+# DocuAgent AI
 
-**Équipe :**
-- **Partie 1 (Backend, AST, Génération, RAG, Diff, Docker & CI) :** Mohammed Haitham Msika (`@haithammsika05`)
-- **Partie 2 (Dataset D1–D5, Frontend Streamlit & Évaluation) :** Zakaria El Aimari (`@elaimarizakaria36-png`)
+Generates technical documentation (Markdown, README, OpenAPI JSON/YAML, architecture) from a source project uploaded as a ZIP file, and detects drift between code and documentation. Static analysis (AST and Tree-sitter) is the source of truth; an LLM served by Ollama (Qwen2.5-Coder) only writes the descriptions. Imported code is **never executed**.
 
----
+## Stack
+- **Backend:** FastAPI, SQLite/SQLAlchemy, Pydantic (`backend/`)
+- **Frontend:** React, Vite, TypeScript, Tailwind, Recharts, React Flow (`frontend/`, 13 pages)
+- **Dataset:** DocuAgent-CodeDoc pipeline (`dataset/`)
+- **Fine-tuning:** LoRA/QLoRA with Unsloth or PEFT (`training/`)
 
-## Présentation
-
-**AutoDoc AI** analyse statiquement un projet logiciel Python (sans jamais exécuter le code importé) via **Python AST**, détecte les endpoints **FastAPI** et **Flask**, génère automatiquement la documentation technique (`README.md`, `modules.md`, `openapi.yaml` / `openapi.json`, diagramme d'architecture **Mermaid**), détecte les écarts entre le code et la documentation existante (`coherent`, `missing`, `incorrect`, `obsolete`) et permet de poser des questions sur le projet via un système **RAG**.
-
----
-
-## Architecture du dépôt
-
-```text
-.
-├── backend/                # API FastAPI, analyseurs AST/Endpoints, générateurs, RAG, Diff Detector & tests Pytest
-├── frontend/               # Interface utilisateur Streamlit multi-pages (7 pages)
-├── dataset/                # Jeux de données JSONL (D1 à D5), scripts de nettoyage/validation/split & Data Card
-├── evaluation/             # Évaluation ROUGE, BERTScore, couverture & métriques d'écarts
-├── docs/                   # Contrat d'intégration API_CONTRACT.md et rapports d'audit
-├── .github/workflows/      # Intégration continue GitHub Actions (backend-ci.yml)
-└── docker-compose.yml      # Orchestration Backend (8000) + Frontend (8501)
-```
-
----
-
-## Lancement local (Windows PowerShell)
-
-### 1. Démarrer le Backend FastAPI (`http://localhost:8000`)
+## Quick start (Windows, PowerShell)
 ```powershell
-cd backend
-.\.venv\Scripts\Activate.ps1
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+python -m venv .venv; .\.venv\Scripts\pip install -r backend\requirements.txt
 ```
-- Swagger UI : http://localhost:8000/docs
-- Healthcheck : http://localhost:8000/health
-
-### 2. Démarrer le Frontend Streamlit (`http://localhost:8501`)
 ```powershell
-cd frontend
-$env:BACKEND_URL="http://localhost:8000"
-python -m streamlit run app.py --server.port=8501
+.\.venv\Scripts\python -m uvicorn app.main:app --app-dir backend --port 8000
 ```
-
----
-
-## Lancement avec Docker Compose
-
 ```powershell
-docker compose up --build
+npm --prefix frontend install; npm --prefix frontend run dev
 ```
+Then open http://localhost:5173. For LLM generation, install Ollama and run `ollama pull qwen2.5-coder:7b`. Static mode works without Ollama.
 
----
+You can also use `scripts\setup.ps1` and then `scripts\start.ps1`, or Docker with `docker compose up --build` (frontend at http://localhost:8080).
 
-## Tests automatisés
+## Documentation
+- [Windows installation](documentation/installation-windows.md)
+- [User guide](documentation/user-guide.md)
+- [Architecture](documentation/architecture.md)
+- [Dataset](documentation/dataset.md)
+- [Evaluation](documentation/evaluation.md)
 
+## Tests
 ```powershell
-cd backend
-.\.venv\Scripts\python.exe -m pytest -v
+.\.venv\Scripts\python -m pytest
 ```
+
+## Honest status
+- **Dataset:** 1,214 verified examples. This is **below the 1,500 target**; see `dataset/reports/quality_report.md`.
+- **Fine-tuning:** no fine-tuning has been run. This machine has no CUDA GPU, so the scripts refuse to start and only `--dry-run` works here.
+- **Evaluation:** the static mode and the base Ollama model (`qwen2.5-coder:7b`, not fine-tuned, on CPU) were compared on 7 stratified test cases (one per task, seed 42). The base model scored 0 on every fact metric (parameters, endpoints, drift) and took about 188 s per case; the static mode is the reference baseline (fact scores of 1.0 by construction). The static mode was also run on all 121 test cases. The fine-tuned mode is reported as `not_run`, because no fine-tuned model exists. Raw outputs: `rapport_latex/evaluation/resultats/`.

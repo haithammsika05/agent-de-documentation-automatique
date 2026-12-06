@@ -1,0 +1,75 @@
+\section{Évaluation}\label{sec:eval}
+\redaction{Zakaria Elaimari}
+
+\subsection{Protocole}
+Le script \fichier{training/scripts/evaluate.py} compare trois modes sur la partition de test : \texttt{static} (générateurs sans LLM), \texttt{ollama\_base} (Qwen2.5-Coder 7B non affiné, via Ollama) et \texttt{finetuned} (modèle \texttt{docuagent-coder}). Les métriques sont calculées par \texttt{score()} dans \fichier{backend/app/services/evaluation_service.py} : elles extraient de la réponse les faits (paramètres, types, endpoints, statut et types d'écarts) et les comparent à la vérité terrain. ROUGE-L~\cite{lin2004rouge} est donné à titre indicatif : il mesure un recouvrement de mots, pas l'exactitude technique.
+
+Commande exécutée le 6 décembre 2026, sur CPU (8 threads, \SI{15,7}{\giga\byte} de RAM, sans GPU ; \fichier{check_resources.json}) :
+\begin{lstlisting}[language=bash]
+OLLAMA_TIMEOUT_SEC=600 python -m training.scripts.evaluate \
+    --modes static ollama_base finetuned --limit 7
+\end{lstlisting}
+\texttt{--limit 7} tire un exemple par tâche (échantillon stratifié ; graine 42, valeur par défaut de \texttt{evaluate()}). Un premier essai avec un délai de \SI{120}{\second} a produit 6 dépassements sur 7 (\fichier{evaluation_essai1_timeout120s.json}) ; le délai a été porté à \SI{600}{\second}. Le mode \texttt{static} a aussi été évalué sur les 121 exemples de test (\fichier{evaluation_static_121.json}).
+
+\subsection{Critères de réussite}
+\begin{table}[H]
+\centering\small
+\caption{Critères fixés et résultats mesurés (sources : \texttt{evaluation\_static\_vs\_base.json}, \texttt{evaluation\_static\_121.json})}\label{tab:criteres}
+\begin{tabularx}{\linewidth}{@{}Y p{2.4cm} p{4.6cm} c@{}}
+\toprule
+Critère & Cible & Résultat & Atteint \\
+\midrule
+Paramètres documentés = paramètres du code & F1 = 1 & \texttt{static} 1,0 ; base 0,0 & static \\
+Endpoints de l'API retrouvés & F1 = 1 & \texttt{static} 1,0 ; base 0,0 & static \\
+OpenAPI généré valide & 100\,\% & valide (test automatisé de la section~\ref{sec:qualite}) & oui \\
+Écarts détectés (tâche \texttt{drift}) & F1 = 1 & \texttt{static} 1,0 ; base 0,0 & static \\
+Aucun fichier inventé (tâche architecture) & 0 & 0 dans les deux modes & oui \\
+Modèle affiné meilleur que le modèle de base & gain mesuré & \texttt{not\_run} & non \\
+Latence de génération & aucune cible fixée & \texttt{static} \SI{7,3}{\milli\second} ; base \SI{187806,5}{\milli\second} & -- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Résultats}
+\begin{table}[H]
+\centering\small
+\caption{Moyennes sur les 7 cas (graine 42). Le mode \texttt{finetuned} n'a pas été exécuté : aucun modèle affiné n'existe.}\label{tab:eval}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Métrique & \texttt{static} & \texttt{ollama\_base} & \texttt{finetuned} \\
+\midrule
+Format attendu respecté & 1,000 & 0,667 & -- \\
+ROUGE-L & 0,876 & 0,262 & -- \\
+F1 paramètres / endpoints / méthodes & 1,000 & 0,000 & -- \\
+Statut et F1 des écarts (JSON valide) & 1,000 & 0,000 (JSON valide 1,0) & -- \\
+Taux de fichiers inventés & 0,000 & 0,000 & -- \\
+Latence moyenne (\si{\milli\second}) & 7,3 & \num{187806,5} & -- \\
+Erreurs & 0 & 0 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\linewidth]{figures/eval_static_vs_base.pdf}
+\caption{ROUGE-L par tâche, mode statique contre modèle de base (7 cas). Le score du modèle de base varie de 0,17 (README) à 0,40 (classe).}\label{fig:eval}
+\end{figure}
+
+Sur les 121 cas, le mode \texttt{static} obtient 1,0 sur toutes les métriques de faits, un ROUGE-L de 0,816 (de 0,675 pour les modules à 0,946 pour l'architecture) et une latence moyenne de \SI{10,2}{\milli\second}.
+
+\subsection{Analyse des erreurs du modèle de base}
+Les prédictions brutes sont dans \fichier{predictions_static_vs_base.jsonl}. Le modèle de base ne produit pas de faits faux dans les cas observés ; il ne suit pas le format, et le score de faits tombe à zéro :
+\begin{itemize}
+\item \textbf{DOC01376} (écarts, Java) : JSON valide, mais clé \texttt{inconsistencies} et type \texttt{return\_value} au lieu de \texttt{status} et \texttt{issues[].type = missing\_parameter}.
+\item \textbf{DOC00124} (fonction \texttt{iter\_unsigners}, itsdangerous) : titres \og Function Signature \fg{} et \og Parameters Table \fg{} au lieu du gabarit ; le paramètre \texttt{salt} est cité, mais pas là où le correcteur le cherche (F1 = 0).
+\item \textbf{DOC00630} (API Express, synthétique) : \texttt{**Endpoint:** /tickets/:id} au lieu de \texttt{\#\# \textasciigrave GET /tickets/\{id\}\textasciigrave} ; endpoint F1 = 0.
+\end{itemize}
+Le \texttt{raises\_f1} de 1,0 du modèle de base est trivial : la fonction testée ne lève aucune exception et la réponse n'en cite aucune.
+
+\subsection{Limites de cette évaluation}
+\begin{itemize}
+\item \textbf{7 cas seulement} pour le modèle de base (environ 3 minutes par cas sur CPU) : les moyennes ne sont pas statistiquement significatives.
+\item \textbf{Biais en faveur du mode statique} : la vérité terrain est produite par les mêmes générateurs. Son score de 1,0 montre la cohérence du pipeline, pas une qualité supérieure de la documentation.
+\item \textbf{Comparaison base contre affiné impossible} : c'était l'objectif principal de l'affinage ; il reste à faire sur une machine avec GPU.
+\item \textbf{Évaluation humaine} : la page Évaluation permet de noter les réponses, mais aucune note humaine n'a été saisie.
+\end{itemize}

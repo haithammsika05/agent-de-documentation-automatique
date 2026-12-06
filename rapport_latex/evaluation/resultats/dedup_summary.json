@@ -1,0 +1,7 @@
+{
+  "input": 1500,
+  "kept": 1214,
+  "exact_duplicates": 0,
+  "near_duplicates": 286,
+  "threshold": 0.9
+}
