@@ -35,3 +35,8 @@ frontend/assets/analysis_history.json
 training/outputs/
 *.gguf
 
+backend/data/
+training/checkpoints/
+training/logs/
+node_modules/
+frontend/dist/

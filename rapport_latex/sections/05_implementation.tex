@@ -1,0 +1,89 @@
+\section{Implémentation}\label{sec:impl}
+\redaction{\acompleter{prénom}}
+
+\subsection{Organisation du dépôt}
+\begin{table}[H]
+\centering\small
+\caption{Organisation du dépôt (version 1.0.0)}\label{tab:depot}
+\begin{tabularx}{\linewidth}{@{}p{4.6cm}Y@{}}
+\toprule
+\fichier{backend/app/core/} & Configuration, extraction ZIP sécurisée \\
+\fichier{backend/app/analyzers/} & Analyseurs Python, Tree-sitter, API, dépendances ; orchestrateur \texttt{engine} \\
+\fichier{backend/app/generators/} & Markdown, README, OpenAPI, architecture, lecture des docstrings \\
+\fichier{backend/app/services/} & Projets, documentation, écarts, surveillance, Ollama, LLM, dataset, affinage, évaluation \\
+\fichier{backend/app/routes/} & 8 routeurs, 62 routes \\
+\fichier{frontend/src/} & 13 pages React, client d'API typé \\
+\fichier{dataset/scripts/} & Génération, nettoyage, dédoublonnage, validation, partition, exports \\
+\fichier{training/} & Configuration, vérification matérielle, entraînement, export GGUF, Modelfile \\
+\fichier{tests/} & 8 fichiers, 74 tests, projets d'exemple dans \fichier{tests/fixtures/} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{API}
+\begin{table}[H]
+\centering\small
+\caption{Points d'entrée de l'API (\texttt{backend/app/routes/})}\label{tab:api}
+\begin{tabularx}{\linewidth}{@{}p{4.3cm}Y@{}}
+\toprule
+Préfixe & Routes principales et rôle \\
+\midrule
+\texttt{/api/projects} & \texttt{upload}, \texttt{analyze}, \texttt{tree}, \texttt{modules}, \texttt{dependencies}, \texttt{file}, \texttt{watch/start|stop} : import, analyse, surveillance \\
+\texttt{/api/projects/\{id\}} & \texttt{docs/generate}, \texttt{docs/\{kind\}/download}, \texttt{docs-export}, \texttt{docs/preview}, \texttt{docs/apply}, \texttt{openapi}, \texttt{endpoints}, \texttt{architecture} \\
+\texttt{/api/projects/\{id\}/drift} & rapport, \texttt{history}, \texttt{run}, \texttt{propose} \\
+\texttt{/api/llm} & \texttt{status}, \texttt{models}, \texttt{select}, \texttt{test}, \texttt{runs}, \texttt{modelfile} \\
+\texttt{/api/dataset} & \texttt{stats}, \texttt{report}, \texttt{examples}, \texttt{import}, \texttt{export}, \texttt{pipeline/run} \\
+\texttt{/api/training} & \texttt{config}, \texttt{resources}, \texttt{start}, \texttt{stop}, \texttt{status}, \texttt{logs}, \texttt{checkpoints} \\
+\texttt{/api/evaluation} & \texttt{run}, \texttt{latest}, \texttt{reports}, \texttt{final-report}, \texttt{human} \\
+\texttt{/api} & \texttt{health}, \texttt{dashboard}, \texttt{history}, \texttt{settings} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Extraits significatifs}
+\begin{lstlisting}[language=Python]
+valid_params = {p["name"] for p in fn["params"]}
+for k, v in (data.get("params") or {}).items():
+    if k in valid_params and _clean(v):
+        out.params[k] = _clean(v)
+    elif k not in valid_params:
+        out.rejected.append(f"invented parameter '{k}'")
+\end{lstlisting}
+\noindent\textbf{Extrait 1} -- \fichier{backend/app/services/llm_documenter.py}. Le modèle reçoit la liste des paramètres extraite par l'analyse ; une description d'un paramètre absent est écartée et journalisée. Même contrôle pour les exceptions.
+
+\begin{lstlisting}[language=Python]
+dest = (target / name).resolve()
+if dest != target and not dest.is_relative_to(target):
+    raise UnsafeArchiveError(f"Path traversal attempt: {m.filename}")
+\end{lstlisting}
+\noindent\textbf{Extrait 2} -- \fichier{backend/app/core/security.py}. Chaque entrée est résolue avant extraction ; une seule entrée qui sortirait du dossier fait échouer l'import. Liens symboliques, chemins absolus et taux de compression suspects sont refusés de même.
+
+\begin{lstlisting}[language=Python]
+for pname in parsed.params:
+    if pname not in code_params:
+        issues.append(_issue("obsolete_parameter", "high", ...))
+\end{lstlisting}
+\noindent\textbf{Extrait 3} -- \fichier{backend/app/services/drift_detector.py}. La docstring (Google, NumPy, Sphinx, JSDoc) est comparée à la signature ; un paramètre documenté mais absent du code est un écart de gravité haute, avec une docstring corrigée proposée.
+
+\subsection{Interface}
+Les captures ont été prises le 6 décembre 2026 par \fichier{rapport_latex/scripts/capture_screens.py} (Chrome headless, \num{1600}~$\times$~900), sur le projet de démonstration \texttt{shop\_api} (\fichier{tests/fixtures/shop_api}). L'interface n'a qu'un thème sombre : la consigne d'un thème clair n'a pas pu être suivie.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/01_dashboard.png}\caption{Tableau de bord}\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/03_analyse.png}\caption{Analyse du code}\end{subfigure}\\[4pt]
+\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/04_documentation.png}\caption{Documentation générée (README)}\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/05_api_openapi.png}\caption{API Explorer : 6 endpoints FastAPI}\end{subfigure}
+\caption{Import, analyse et génération. Le tableau de bord agrège les 4 projets importés ; la page Documentation montre le README validé, avec diff et application.}\label{fig:ui1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/06_architecture.png}\caption{Architecture (React Flow, Mermaid)}\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/07_ecarts.png}\caption{Écarts : score 63,8, 14 écarts}\end{subfigure}\\[4pt]
+\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/08_dataset.png}\caption{Gestion du dataset}\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/10_fine_tuning.png}\caption{Affinage : vérification matérielle}\end{subfigure}
+\caption{Architecture, écarts, dataset et affinage. Sur \texttt{shop\_api}, deux paramètres obsolètes sont détectés (\texttt{page}, \texttt{coupon}). La page d'affinage affiche le refus motivé faute de GPU.}\label{fig:ui2}
+\end{figure}
+
+Les pages LLM \& Ollama, Évaluation, Historique et Paramètres fonctionnent aussi ; leurs captures sont dans \fichier{figures/screens/}. Une seule anomalie a été trouvée : ouvrir directement l'URL \texttt{/api-explorer} renvoyait une erreur 404, car le proxy de développement redirigeait tout chemin commençant par \texttt{/api}. Le proxy a été limité à \texttt{/api/} dans \fichier{frontend/vite.config.ts}.

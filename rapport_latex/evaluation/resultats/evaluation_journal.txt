@@ -1,0 +1,59 @@
+1/21 static: DOC00630    2/21 static: DOC00916    3/21 static: DOC00396    4/21 static: DOC01376    5/21 static: DOC00124    6/21 static: DOC00520    7/21 static: DOC01162    8/21 ollama_base: DOC00630    9/21 ollama_base: DOC00916    10/21 ollama_base: DOC00396    11/21 ollama_base: DOC01376    12/21 ollama_base: DOC00124    13/21 ollama_base: DOC00520    14/21 ollama_base: DOC01162    
+{
+  "static": {
+    "status": "completed",
+    "all": {
+      "format_valid": 1.0,
+      "rouge_l": 0.8762,
+      "endpoint_precision": 1.0,
+      "endpoint_recall": 1.0,
+      "endpoint_f1": 1.0,
+      "status_f1": 1.0,
+      "path_params_em": 1.0,
+      "invented_file_rate": 0.0,
+      "hallucination_rate": 0.0,
+      "method_f1": 1.0,
+      "json_valid": 1.0,
+      "status_accuracy": 1.0,
+      "issue_precision": 1.0,
+      "issue_recall": 1.0,
+      "issue_f1": 1.0,
+      "param_precision": 1.0,
+      "param_recall": 1.0,
+      "param_f1": 1.0,
+      "param_type_accuracy": 1.0,
+      "return_type_em": 1.0,
+      "raises_f1": 1.0,
+      "n": 7
+    }
+  },
+  "ollama_base": {
+    "status": "completed",
+    "all": {
+      "format_valid": 0.6667,
+      "rouge_l": 0.262,
+      "endpoint_precision": 0.0,
+      "endpoint_recall": 0.0,
+      "endpoint_f1": 0.0,
+      "invented_file_rate": 0.0,
+      "method_f1": 0.0,
+      "json_valid": 1.0,
+      "status_accuracy": 0.0,
+      "issue_precision": 0.0,
+      "issue_recall": 0.0,
+      "issue_f1": 0.0,
+      "param_precision": 0.0,
+      "param_recall": 0.0,
+      "param_f1": 0.0,
+      "param_type_accuracy": 0.0,
+      "return_type_em": 0.0,
+      "raises_f1": 1.0,
+      "n": 7
+    }
+  },
+  "finetuned": {
+    "status": "not_run",
+    "reason": "Model 'docuagent-coder' is not installed in Ollama. No fine-tuned model exists yet: training has not been run on a GPU machine.",
+    "model": "docuagent-coder"
+  }
+}

@@ -1,0 +1,72 @@
+\section{Installation et reproduction}\label{ann:install}
+Commandes du \fichier{README.md} (Windows, PowerShell), depuis la racine du dépôt :
+\begin{lstlisting}[language=bash]
+python -m venv .venv; .\.venv\Scripts\pip install -r backend\requirements.txt
+.\.venv\Scripts\python -m uvicorn app.main:app --app-dir backend --port 8000
+npm --prefix frontend install; npm --prefix frontend run dev   # http://localhost:5173
+ollama pull qwen2.5-coder:7b          # facultatif : le mode statique fonctionne sans
+.\.venv\Scripts\python -m pytest      # 74 tests
+python -m dataset.scripts.run_pipeline --seed 42
+python -m training.scripts.check_resources
+python -m training.scripts.train --dry-run
+python -m training.scripts.evaluate --modes static ollama_base finetuned --limit 7
+\end{lstlisting}
+Les figures du rapport se régénèrent avec \fichier{scripts/make_figures.py} et \fichier{scripts/capture_screens.py} ; les commandes sont dans \fichier{README.txt}.
+
+\section{Prompts utilisés}\label{ann:prompts}
+Extraits de \fichier{backend/app/services/llm_documenter.py}. Message système :
+\begin{lstlisting}
+You are DocuAgent, a precise software documentation assistant. You receive facts
+extracted by static analysis and the source code. Describe ONLY behaviour visible in
+the code. Never invent parameters, types, return values, exceptions, endpoints or HTTP
+status codes. If something cannot be deduced, write 'unknown'. Always answer with a
+single JSON object.
+\end{lstlisting}
+Prompt pour une fonction (les faits sont sérialisés en JSON) :
+\begin{lstlisting}
+Language: {language}
+Static analysis facts:
+{name, signature, parameters[{name, type}], declared_return_type, raises,
+ existing_docstring}
+
+Code:
+```{language}
+{code}
+```
+
+Return JSON: {"summary": one or two sentences, "params": {<parameter name>:
+description}, "returns": description of the returned value or 'unknown', "raises":
+{<exception>: when it is raised}}. Use only the parameter names and exceptions listed
+in the facts.
+\end{lstlisting}
+
+\section{Cas évalués}\label{ann:cas}
+Les 7 cas de l'évaluation comparative (graine 42), avec leur résultat. Seuls ces 7 cas ont été soumis au modèle de base ; la valeur est celle de la tâche, chaque tâche ayant un cas (\fichier{evaluation_static_vs_base.json}).
+
+\begin{table}[H]
+\centering\small
+\caption{Cas évalués, mode statique et modèle de base}\label{tab:cas}\footnotesize
+\begin{tabularx}{\linewidth}{@{}l l l l c c Y@{}}
+\toprule
+Id & Tâche & Langage & Source & \multicolumn{2}{c}{ROUGE-L} & Résultat du modèle de base \\
+ & & & & static & base & \\
+\midrule
+DOC00630 & API & JS/Express & synthétique & 0,837 & 0,283 & Format valide ; endpoint F1 = 0 (mauvais gabarit) \\
+DOC00916 & architecture & JS/Express & expressjs/express & 1,000 & 0,177 & Format valide ; aucun fichier inventé \\
+DOC00396 & classe & Python & itsdangerous & 1,000 & 0,402 & Format valide ; méthodes F1 = 0 \\
+DOC01376 & écarts & Java & synthétique & -- & -- & JSON valide ; statut et types d'écarts faux \\
+DOC00124 & fonction & Python & itsdangerous & 1,000 & 0,244 & Format invalide ; paramètres F1 = 0 \\
+DOC00520 & module & TypeScript & synthétique & 0,505 & 0,294 & Format valide \\
+DOC01162 & README & Python/Flask & synthétique & 0,916 & 0,172 & Format invalide ; endpoint F1 = 0 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Déclaration d'usage de l'IA}\label{ann:ia}
+\begin{itemize}
+\item \textbf{Claude Code (modèle Claude Opus 5.5, Anthropic)} a été utilisé pour reconstruire la version 1.0.0 (backend, interface, dataset, scripts d'entraînement et d'évaluation, tests), pour lancer les mesures et pour rédiger ce rapport. Tous les chiffres proviennent des sorties enregistrées dans \fichier{evaluation/resultats/}.
+\item \textbf{Qwen2.5-Coder 7B} (Ollama) est le LLM de l'application ; ses sorties évaluées sont dans \fichier{predictions_static_vs_base.jsonl}.
+\item Les exemples synthétiques du dataset sont générés par \fichier{dataset/scripts/generate_dataset.py} à partir des spécifications de \fichier{dataset/scripts/specs/}, rédigées pendant la reconstruction avec Claude Code \averifier{part relue par l'équipe}.
+\item Msika Mohammed Haitham : \acompleter{outils utilisés, parties concernées, vérifications faites}.
+\item Elaimari Zakaria : \acompleter{outils utilisés, parties concernées, vérifications faites}.
+\end{itemize}

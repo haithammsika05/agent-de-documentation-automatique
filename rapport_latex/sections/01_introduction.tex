@@ -1,0 +1,14 @@
+\section{Introduction}
+\redaction{\acompleter{prénom}}
+
+\subsection{Contexte et problème}
+La documentation d'un projet est écrite une fois puis rarement relue. Un paramètre renommé, une route supprimée ou un fichier déplacé suffisent à la rendre fausse, et une documentation fausse coûte plus cher qu'une documentation absente, car le lecteur lui fait confiance. Les LLM savent rédiger, mais ils inventent facilement des paramètres, des codes de retour ou des routes. Le problème est donc de produire un texte vérifiable contre le code, et de signaler quand il ne l'est plus.
+
+\subsection{Objectif}
+Construire un agent qui, à partir du code source, analyse l'arborescence, les signatures et les docstrings ; génère la documentation des modules ; décrit l'API en OpenAPI ; met à jour le README sans écraser le texte écrit à la main ; explique l'architecture par un diagramme Mermaid ; détecte les écarts code/documentation ; utilise un LLM local ; et prépare un jeu de données d'affinage pour ce LLM.
+
+\subsection{Utilisateurs cibles et scénario d'usage}
+Les utilisateurs visés sont les développeurs d'une petite équipe et les enseignants qui reçoivent des projets d'étudiants. L'utilisateur importe l'archive ZIP de son projet, consulte l'analyse (modules, fonctions, endpoints, dépendances), génère la documentation, compare le README proposé à l'existant par un diff, puis l'applique ; une sauvegarde précède toute écriture. Il peut ensuite activer la surveillance pour être alerté quand le code s'écarte de la documentation.
+
+\subsection{Plan du rapport}
+La section~\ref{sec:cdc} fixe le cahier des charges et les écarts avec la semaine~1. La section~\ref{sec:donnees} décrit le jeu de données, les sections~\ref{sec:archi} et~\ref{sec:impl} l'architecture et l'implémentation, la section~\ref{sec:qualite} la qualité logicielle. La section~\ref{sec:eval} donne les résultats mesurés, la section~\ref{sec:securite} les risques, la section~\ref{sec:gestion} la gestion de projet, et la section~\ref{sec:conclusion} conclut.

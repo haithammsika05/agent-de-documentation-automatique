@@ -1,18 +1,11 @@
-FROM python:3.11-slim
-
+FROM node:20-alpine AS build
 WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
 
-COPY frontend/requirements.txt ./frontend/requirements.txt
-RUN pip install --no-cache-dir -r ./frontend/requirements.txt
-
-COPY frontend ./frontend
-COPY dataset ./dataset
-COPY evaluation ./evaluation
-COPY training ./training
-
-ENV PYTHONPATH=/app
-WORKDIR /app/frontend
-
-EXPOSE 8501
-
-CMD ["streamlit", "run", "app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true"]
+FROM nginx:1.27-alpine
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80
