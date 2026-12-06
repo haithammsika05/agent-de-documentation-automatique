@@ -13,33 +13,6 @@ python -m training.scripts.evaluate --modes static ollama_base finetuned --limit
 \end{lstlisting}
 Les figures du rapport se régénèrent avec \fichier{scripts/make_figures.py} et \fichier{scripts/capture_screens.py} ; les commandes sont dans \fichier{README.txt}.
 
-\section{Prompts utilisés}\label{ann:prompts}
-Extraits de \fichier{backend/app/services/llm_documenter.py}. Message système :
-\begin{lstlisting}
-You are DocuAgent, a precise software documentation assistant. You receive facts
-extracted by static analysis and the source code. Describe ONLY behaviour visible in
-the code. Never invent parameters, types, return values, exceptions, endpoints or HTTP
-status codes. If something cannot be deduced, write 'unknown'. Always answer with a
-single JSON object.
-\end{lstlisting}
-Prompt pour une fonction (les faits sont sérialisés en JSON) :
-\begin{lstlisting}
-Language: {language}
-Static analysis facts:
-{name, signature, parameters[{name, type}], declared_return_type, raises,
- existing_docstring}
-
-Code:
-```{language}
-{code}
-```
-
-Return JSON: {"summary": one or two sentences, "params": {<parameter name>:
-description}, "returns": description of the returned value or 'unknown', "raises":
-{<exception>: when it is raised}}. Use only the parameter names and exceptions listed
-in the facts.
-\end{lstlisting}
-
 \section{Cas évalués}\label{ann:cas}
 Les 7 cas de l'évaluation comparative (graine 42), avec leur résultat. Seuls ces 7 cas ont été soumis au modèle de base ; la valeur est celle de la tâche, chaque tâche ayant un cas (\fichier{evaluation_static_vs_base.json}).
 
