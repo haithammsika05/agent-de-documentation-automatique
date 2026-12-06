@@ -1,5 +1,5 @@
 \section{Évaluation}\label{sec:eval}
-\redaction{\acompleter{prénom}}
+\redaction{Zakaria Elaimari}
 
 \subsection{Protocole}
 Le script \fichier{training/scripts/evaluate.py} compare trois modes sur la partition de test : \texttt{static} (générateurs sans LLM), \texttt{ollama\_base} (Qwen2.5-Coder 7B non affiné, via Ollama) et \texttt{finetuned} (modèle \texttt{docuagent-coder}). Les métriques sont calculées par \texttt{score()} dans \fichier{backend/app/services/evaluation_service.py} : elles extraient de la réponse les faits (paramètres, types, endpoints, statut et types d'écarts) et les comparent à la vérité terrain. ROUGE-L~\cite{lin2004rouge} est donné à titre indicatif : il mesure un recouvrement de mots, pas l'exactitude technique.
@@ -25,7 +25,7 @@ OpenAPI généré valide & 100\,\% & valide (test automatisé de la section~\ref
 Écarts détectés (tâche \texttt{drift}) & F1 = 1 & \texttt{static} 1,0 ; base 0,0 & static \\
 Aucun fichier inventé (tâche architecture) & 0 & 0 dans les deux modes & oui \\
 Modèle affiné meilleur que le modèle de base & gain mesuré & \texttt{not\_run} & non \\
-Latence de génération & \acompleter{cible} & \texttt{static} \SI{7,3}{\milli\second} ; base \SI{187806,5}{\milli\second} & -- \\
+Latence de génération & aucune cible fixée & \texttt{static} \SI{7,3}{\milli\second} ; base \SI{187806,5}{\milli\second} & -- \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -71,5 +71,5 @@ Le \texttt{raises\_f1} de 1,0 du modèle de base est trivial : la fonction test�
 \item \textbf{7 cas seulement} pour le modèle de base (environ 3 minutes par cas sur CPU) : les moyennes ne sont pas statistiquement significatives.
 \item \textbf{Biais en faveur du mode statique} : la vérité terrain est produite par les mêmes générateurs. Son score de 1,0 montre la cohérence du pipeline, pas une qualité supérieure de la documentation.
 \item \textbf{Comparaison base contre affiné impossible} : c'était l'objectif principal de l'affinage ; il reste à faire sur une machine avec GPU.
-\item \textbf{Évaluation humaine} : la page Évaluation permet de noter les réponses, \acompleter{aucune note humaine n'a été saisie}.
+\item \textbf{Évaluation humaine} : la page Évaluation permet de noter les réponses, mais aucune note humaine n'a été saisie.
 \end{itemize}

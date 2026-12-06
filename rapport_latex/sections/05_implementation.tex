@@ -1,5 +1,5 @@
 \section{Implémentation}\label{sec:impl}
-\redaction{\acompleter{prénom}}
+\redaction{Mohammed Haitham Msika et Zakaria Elaimari}
 
 \subsection{Organisation du dépôt}
 \begin{table}[H]
@@ -49,41 +49,41 @@ for k, v in (data.get("params") or {}).items():
     elif k not in valid_params:
         out.rejected.append(f"invented parameter '{k}'")
 \end{lstlisting}
-\noindent\textbf{Extrait 1} -- \fichier{backend/app/services/llm_documenter.py}. Le modèle reçoit la liste des paramètres extraite par l'analyse ; une description d'un paramètre absent est écartée et journalisée. Même contrôle pour les exceptions.
+\extrait{\fichier{backend/app/services/llm_documenter.py}}
+Le modèle reçoit la liste des paramètres extraite par l'analyse ; une description d'un paramètre absent est écartée et journalisée. Même contrôle pour les exceptions.
 
 \begin{lstlisting}[language=Python]
 dest = (target / name).resolve()
 if dest != target and not dest.is_relative_to(target):
     raise UnsafeArchiveError(f"Path traversal attempt: {m.filename}")
 \end{lstlisting}
-\noindent\textbf{Extrait 2} -- \fichier{backend/app/core/security.py}. Chaque entrée est résolue avant extraction ; une seule entrée qui sortirait du dossier fait échouer l'import. Liens symboliques, chemins absolus et taux de compression suspects sont refusés de même.
+\extrait{\fichier{backend/app/core/security.py}}
+Chaque entrée est résolue avant extraction ; une seule entrée qui sortirait du dossier fait échouer l'import. Liens symboliques, chemins absolus et taux de compression suspects sont refusés de même.
 
 \begin{lstlisting}[language=Python]
 for pname in parsed.params:
     if pname not in code_params:
         issues.append(_issue("obsolete_parameter", "high", ...))
 \end{lstlisting}
-\noindent\textbf{Extrait 3} -- \fichier{backend/app/services/drift_detector.py}. La docstring (Google, NumPy, Sphinx, JSDoc) est comparée à la signature ; un paramètre documenté mais absent du code est un écart de gravité haute, avec une docstring corrigée proposée.
+\extrait{\fichier{backend/app/services/drift_detector.py}}
+La docstring (Google, NumPy, Sphinx, JSDoc) est comparée à la signature ; un paramètre documenté mais absent du code est un écart de gravité haute, avec une docstring corrigée proposée.
 
 \subsection{Interface}
 Les captures ont été prises le 6 décembre 2026 par \fichier{rapport_latex/scripts/capture_screens.py} (Chrome headless, \num{1600}~$\times$~900), sur le projet de démonstration \texttt{shop\_api} (\fichier{tests/fixtures/shop_api}). L'interface n'a qu'un thème sombre : la consigne d'un thème clair n'a pas pu être suivie.
 
 \begin{figure}[H]
 \centering
-\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/01_dashboard.png}\caption{Tableau de bord}\end{subfigure}\hfill
-\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/03_analyse.png}\caption{Analyse du code}\end{subfigure}\\[4pt]
-\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/04_documentation.png}\caption{Documentation générée (README)}\end{subfigure}\hfill
-\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/05_api_openapi.png}\caption{API Explorer : 6 endpoints FastAPI}\end{subfigure}
-\caption{Import, analyse et génération. Le tableau de bord agrège les 4 projets importés ; la page Documentation montre le README validé, avec diff et application.}\label{fig:ui1}
+\begin{subfigure}[t]{0.325\linewidth}\includegraphics[width=\linewidth]{figures/screens/01_dashboard.png}\caption{Tableau de bord}\end{subfigure}\hfill\begin{subfigure}[t]{0.325\linewidth}\includegraphics[width=\linewidth]{figures/screens/02_projets.png}\caption{Projets : import ZIP, 4 projets}\end{subfigure}\hfill\begin{subfigure}[t]{0.325\linewidth}\includegraphics[width=\linewidth]{figures/screens/03_analyse.png}\caption{Analyse du code}\end{subfigure}\par\vspace{5pt}
+\begin{subfigure}[t]{0.325\linewidth}\includegraphics[width=\linewidth]{figures/screens/04_documentation.png}\caption{Documentation (README)}\end{subfigure}\hfill\begin{subfigure}[t]{0.325\linewidth}\includegraphics[width=\linewidth]{figures/screens/05_api_openapi.png}\caption{API Explorer : 6 endpoints}\end{subfigure}\hfill\begin{subfigure}[t]{0.325\linewidth}\includegraphics[width=\linewidth]{figures/screens/06_architecture.png}\caption{Architecture (React Flow)}\end{subfigure}
+\caption{Pages de travail sur un projet : import, analyse, documentation générée, explorateur d'API et graphe d'architecture. Le tableau de bord agrège les 4 projets importés.}\label{fig:ui1}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/06_architecture.png}\caption{Architecture (React Flow, Mermaid)}\end{subfigure}\hfill
-\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/07_ecarts.png}\caption{Écarts : score 63,8, 14 écarts}\end{subfigure}\\[4pt]
-\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/08_dataset.png}\caption{Gestion du dataset}\end{subfigure}\hfill
-\begin{subfigure}{0.49\linewidth}\includegraphics[width=\linewidth]{figures/screens/10_fine_tuning.png}\caption{Affinage : vérification matérielle}\end{subfigure}
-\caption{Architecture, écarts, dataset et affinage. Sur \texttt{shop\_api}, deux paramètres obsolètes sont détectés (\texttt{page}, \texttt{coupon}). La page d'affinage affiche le refus motivé faute de GPU.}\label{fig:ui2}
+\begin{subfigure}[t]{0.325\linewidth}\includegraphics[width=\linewidth]{figures/screens/07_ecarts.png}\caption{Écarts : score 63,8, 14 écarts}\end{subfigure}\hfill\begin{subfigure}[t]{0.325\linewidth}\includegraphics[width=\linewidth]{figures/screens/08_dataset.png}\caption{Gestion du dataset}\end{subfigure}\hfill\begin{subfigure}[t]{0.325\linewidth}\includegraphics[width=\linewidth]{figures/screens/09_llm_ollama.png}\caption{LLM \& Ollama : modèles installés}\end{subfigure}\par\vspace{5pt}
+\begin{subfigure}[t]{0.325\linewidth}\includegraphics[width=\linewidth]{figures/screens/10_fine_tuning.png}\caption{Affinage : refus faute de GPU}\end{subfigure}\hfill\begin{subfigure}[t]{0.325\linewidth}\includegraphics[width=\linewidth]{figures/screens/11_evaluation.png}\caption{Évaluation : static, base, affiné}\end{subfigure}\hfill\begin{subfigure}[t]{0.325\linewidth}\includegraphics[width=\linewidth]{figures/screens/12_historique.png}\caption{Historique des événements}\end{subfigure}\par\vspace{5pt}
+\begin{subfigure}[t]{0.325\linewidth}\includegraphics[width=\linewidth]{figures/screens/13_parametres.png}\caption{Paramètres et garanties}\end{subfigure}
+\caption{Écarts, pages d'IA et pages système. Sur \texttt{shop\_api}, deux paramètres obsolètes sont détectés (\texttt{page}, \texttt{coupon}) ; la page d'affinage affiche le refus motivé faute de GPU et la page Évaluation reprend les résultats de la section~\ref{sec:eval}.}\label{fig:ui2}
 \end{figure}
 
-Les pages LLM \& Ollama, Évaluation, Historique et Paramètres fonctionnent aussi ; leurs captures sont dans \fichier{figures/screens/}. Une seule anomalie a été trouvée : ouvrir directement l'URL \texttt{/api-explorer} renvoyait une erreur 404, car le proxy de développement redirigeait tout chemin commençant par \texttt{/api}. Le proxy a été limité à \texttt{/api/} dans \fichier{frontend/vite.config.ts}.
+La figure~\ref{fig:ui1} montre les pages utilisées sur un projet, dans l'ordre du scénario d'usage, et la figure~\ref{fig:ui2} les pages de contrôle, d'IA et de configuration. Une seule anomalie a été trouvée : ouvrir directement l'URL \texttt{/api-explorer} renvoyait une erreur 404, car le proxy de développement redirigeait tout chemin commençant par \texttt{/api}. Le proxy a été limité à \texttt{/api/} dans \fichier{frontend/vite.config.ts}.
