@@ -18,12 +18,14 @@ STYLE
 La mise en page reprend celle du compte rendu d'exemple du module : double cadre et
 logo en page de garde, en-tête « noms / titre », table des matières sur une page,
 légendes « TABLEAU n – », « FIGURE n – » et « EXTRAIT n – » en petites capitales,
-« Rédaction : » sous chaque section, annexes A à D.
+« Rédaction : » sous chaque section, annexes A à C (installation, cas évalués,
+déclaration d'usage de l'IA). Les captures sont en demi-largeur (figures 4 à 6) ;
+la macro \ecran de main.tex coupe la barre latérale, \ecran* la garde.
 
 COMPILER
 --------
 rapport.pdf a été compilé le 6/12/2026 avec Tectonic 0.17.0 (moteur XeTeX) :
-19 pages A4 annexes comprises, aucune erreur, aucun « ?? » dans le PDF,
+20 pages A4 annexes comprises, aucune erreur, aucun « ?? » dans le PDF,
 2 lignes légèrement trop longues (3,7 pt dans le tableau de l'API, 8,3 pt dans
 une entrée de la bibliographie). Les pages ont été rendues en images et relues.
 

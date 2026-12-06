@@ -2,9 +2,9 @@
 \redaction{Zakaria Elaimari}
 
 \subsection{Tests automatisés}
-La suite \fichier{tests/} est exécutée par \texttt{pytest} (configuration \fichier{pytest.ini}). La sortie complète du 6 décembre 2026 est conservée dans \fichier{evaluation/resultats/pytest_sortie.txt} : 74 tests collectés, 74 réussis en \SI{21,08}{\second}. Les appels à Ollama sont simulés (faux client \texttt{httpx}) : la suite ne dépend ni du réseau ni d'un GPU.
+La suite \fichier{tests/} est exécutée par \texttt{pytest} (configuration \fichier{pytest.ini}). La sortie complète du 6 décembre 2026 est conservée dans \fichier{evaluation/resultats/pytest_sortie.txt} : 74 tests collectés, 74 réussis en \SI{21,08}{\second}. Les appels à Ollama sont simulés (faux client \texttt{httpx}) : la suite ne dépend ni du réseau ni d'un GPU. Le tableau~\ref{tab:tests} détaille ce que vérifie chaque fichier de tests.
 
-\begin{table}[H]
+\begin{table}[tbp]
 \centering\small
 \caption{Répartition des tests par fichier (source : \texttt{pytest\_sortie.txt})}\label{tab:tests}
 \begin{tabularx}{\linewidth}{@{}p{4.4cm}cY@{}}
