@@ -1,0 +1,106 @@
+{
+  "created_at": "2026-12-05T21:39:41+00:00",
+  "test_examples": 35,
+  "limit": 35,
+  "seed": 42,
+  "modes": {
+    "static": {
+      "status": "completed",
+      "model": null,
+      "errors": 0,
+      "mean_latency_ms": 27.1,
+      "metrics": {
+        "api_documentation": {
+          "format_valid": 1.0,
+          "rouge_l": 0.7965,
+          "endpoint_precision": 1.0,
+          "endpoint_recall": 1.0,
+          "endpoint_f1": 1.0,
+          "status_f1": 1.0,
+          "path_params_em": 1.0,
+          "n": 5
+        },
+        "_all": {
+          "format_valid": 1.0,
+          "rouge_l": 0.8179,
+          "endpoint_precision": 1.0,
+          "endpoint_recall": 1.0,
+          "endpoint_f1": 1.0,
+          "status_f1": 1.0,
+          "path_params_em": 1.0,
+          "invented_file_rate": 0.0,
+          "hallucination_rate": 0.0,
+          "method_f1": 1.0,
+          "json_valid": 1.0,
+          "status_accuracy": 1.0,
+          "issue_precision": 1.0,
+          "issue_recall": 1.0,
+          "issue_f1": 1.0,
+          "param_precision": 1.0,
+          "param_recall": 1.0,
+          "param_f1": 1.0,
+          "param_type_accuracy": 1.0,
+          "return_type_em": 1.0,
+          "raises_f1": 1.0,
+          "n": 35
+        },
+        "architecture_explanation": {
+          "format_valid": 1.0,
+          "rouge_l": 0.9492,
+          "invented_file_rate": 0.0,
+          "n": 5
+        },
+        "class_documentation": {
+          "format_valid": 1.0,
+          "hallucination_rate": 0.0,
+          "rouge_l": 0.8791,
+          "method_f1": 1.0,
+          "n": 5
+        },
+        "drift_detection": {
+          "json_valid": 1.0,
+          "status_accuracy": 1.0,
+          "issue_precision": 1.0,
+          "issue_recall": 1.0,
+          "issue_f1": 1.0,
+          "n": 5
+        },
+        "function_documentation": {
+          "format_valid": 1.0,
+          "hallucination_rate": 0.0,
+          "rouge_l": 0.594,
+          "param_precision": 1.0,
+          "param_recall": 1.0,
+          "param_f1": 1.0,
+          "param_type_accuracy": 1.0,
+          "return_type_em": 1.0,
+          "raises_f1": 1.0,
+          "n": 5
+        },
+        "module_documentation": {
+          "format_valid": 1.0,
+          "hallucination_rate": 0.0,
+          "rouge_l": 0.7627,
+          "n": 5
+        },
+        "readme_generation": {
+          "format_valid": 1.0,
+          "rouge_l": 0.9261,
+          "endpoint_f1": 1.0,
+          "n": 5
+        }
+      }
+    },
+    "ollama_base": {
+      "status": "not_run",
+      "reason": "Model 'qwen2.5-coder:7b' is not installed in Ollama. Run: ollama pull qwen2.5-coder:7b",
+      "model": "qwen2.5-coder:7b"
+    },
+    "finetuned": {
+      "status": "not_run",
+      "reason": "Model 'docuagent-coder' is not installed in Ollama. No fine-tuned model exists yet: training has not been run on a GPU machine.",
+      "model": "docuagent-coder"
+    }
+  },
+  "file": "results_20261205T213949.json"
+}

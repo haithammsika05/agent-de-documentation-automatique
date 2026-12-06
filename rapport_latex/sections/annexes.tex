@@ -1,0 +1,52 @@
+\section{Installation et reproduction}\label{ann:install}
+Commandes du \fichier{README.md} (Windows, PowerShell), depuis la racine du dépôt :
+\begin{lstlisting}[language=bash]
+python -m venv .venv; .\.venv\Scripts\pip install -r backend\requirements.txt
+.\.venv\Scripts\python -m uvicorn app.main:app --app-dir backend --port 8000
+npm --prefix frontend install; npm --prefix frontend run dev   # http://localhost:5173
+ollama pull qwen2.5-coder:7b          # facultatif : le mode statique fonctionne sans
+.\.venv\Scripts\python -m pytest      # 74 tests
+python -m dataset.scripts.run_pipeline --seed 42
+python -m training.scripts.check_resources
+python -m training.scripts.train --dry-run
+python -m training.scripts.evaluate --modes static ollama_base finetuned --limit 7
+\end{lstlisting}
+Les figures du rapport se régénèrent avec \fichier{scripts/make_figures.py} et \fichier{scripts/capture_screens.py} ; les commandes sont dans \fichier{README.txt}.
+
+\section{Cas évalués}\label{ann:cas}
+Les 7 cas de l'évaluation comparative (graine 42), avec leur résultat. Seuls ces 7 cas ont été soumis au modèle de base ; la valeur est celle de la tâche, chaque tâche ayant un cas (\fichier{evaluation_static_vs_base.json}).
+
+\begin{table}[H]
+\centering\small
+\caption{Cas évalués, mode statique et modèle de base}\label{tab:cas}\footnotesize
+\begin{tabularx}{\linewidth}{@{}l l l l c c Y@{}}
+\toprule
+Id & Tâche & Langage & Source & \multicolumn{2}{c}{ROUGE-L} & Résultat du modèle de base \\
+ & & & & static & base & \\
+\midrule
+DOC00630 & API & JS/Express & synthétique & 0,837 & 0,283 & Format valide ; endpoint F1 = 0 (mauvais gabarit) \\
+DOC00916 & architecture & JS/Express & expressjs/express & 1,000 & 0,177 & Format valide ; aucun fichier inventé \\
+DOC00396 & classe & Python & itsdangerous & 1,000 & 0,402 & Format valide ; méthodes F1 = 0 \\
+DOC01376 & écarts & Java & synthétique & -- & -- & JSON valide ; statut et types d'écarts faux \\
+DOC00124 & fonction & Python & itsdangerous & 1,000 & 0,244 & Format invalide ; paramètres F1 = 0 \\
+DOC00520 & module & TypeScript & synthétique & 0,505 & 0,294 & Format valide \\
+DOC01162 & README & Python/Flask & synthétique & 0,916 & 0,172 & Format invalide ; endpoint F1 = 0 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Déclaration d'utilisation d'outils d'IA générative}\label{ann:ia}
+Un assistant de programmation, Claude Code (Anthropic), a été utilisé pour reconstruire la version 1.0.0 (backend, interface, dataset, scripts d'entraînement et d'évaluation, tests), pour lancer les mesures et pour la rédaction et la mise en forme de ce rapport. Le code a été vérifié par les tests avant intégration, et chaque chiffre du rapport provient des sorties enregistrées dans \fichier{evaluation/resultats/}, reproductibles avec les commandes de l'annexe~\ref{ann:install}. Le tableau~\ref{tab:ia} détaille les outils utilisés.
+
+\begin{table}[H]
+\centering\small
+\caption{Outils d'IA générative utilisés}\label{tab:ia}
+\begin{tabularx}{\linewidth}{@{}p{3.3cm} Y Y@{}}
+\toprule
+Outil & Usage & Vérification effectuée \\
+\midrule
+Claude Code (assistant de programmation) & Écriture du code et des tests de la version 1.0.0, spécifications des exemples synthétiques du dataset, rédaction du rapport & 74 tests automatisés ; revalidation de chaque exemple du dataset par l'analyse statique ; chiffres repris des sorties brutes \\
+Qwen2.5-Coder 7B (Ollama) & LLM de l'application, évalué en section~\ref{sec:eval} & Réponses brutes conservées dans \fichier{predictions_static_vs_base.jsonl} \\
+\bottomrule
+\end{tabularx}
+\end{table}
