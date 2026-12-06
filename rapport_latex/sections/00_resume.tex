@@ -5,7 +5,7 @@ Nous remercions M.~Abderrahim Larhlimi, qui a encadré ce projet dans le module 
 \vspace{0.6cm}
 \section*{Résumé}
 
-La documentation d'un projet logiciel vieillit dès que le code change. Nous avons construit DocuAgent AI, un agent qui reçoit un projet sous forme d'archive ZIP, l'analyse sans jamais l'exécuter, puis génère la documentation des modules, la description OpenAPI~3.1 de l'API, un README et un diagramme d'architecture Mermaid. Il détecte aussi les écarts entre le code et la documentation, à la demande ou en continu (Watchdog).
+La documentation d'un projet logiciel vieillit dès que le code change. Nous avons construit DocuAgent AI, un agent qui reçoit un projet sous forme d'archive ZIP, l'analyse sans jamais l'exécuter, puis génère la documentation des modules, la description OpenAPI~3.0.3 de l'API, un README et un diagramme d'architecture Mermaid. Il détecte aussi les écarts entre le code et la documentation, à la demande ou en continu (Watchdog).
 
 L'analyse statique fait foi : paramètres, types, exceptions et routes viennent toujours des analyseurs (AST Python, Tree-sitter pour JavaScript, TypeScript et Java). Le LLM local Qwen2.5-Coder~7B, servi par Ollama, ne rédige que les descriptions ; une description de paramètre ou d'exception absents du code est écartée. L'API FastAPI expose 62 routes et l'interface React compte 13 pages.
 

@@ -17,7 +17,7 @@ Static analysis is the source of truth. Signatures, parameters, types, exception
 | `core/` | Settings (`config.py`); safe ZIP extraction (`security.py`), which rejects Zip Slip, absolute paths, symlinks and zip bombs |
 | `database/` | SQLAlchemy models: projects, analyses, documents, drift reports, LLM runs, history, settings |
 | `analyzers/` | `python_analyzer` (stdlib `ast`), `treesitter_analyzer` (JS/TS/Java), `api_analyzer` (FastAPI, Flask, Django, Express, Spring Boot), `dependency_analyzer`, `scanner`, orchestrated by `engine.CodeAnalyzer` |
-| `generators/` | Markdown (functions, classes, modules, endpoints), README (with merge markers), OpenAPI 3.1 JSON/YAML with validation, architecture (Mermaid and graph), docstring parsing |
+| `generators/` | Markdown (functions, classes, modules, endpoints), README (with merge markers), OpenAPI 3.0.3 JSON/YAML with validation, architecture (Mermaid and graph), docstring parsing |
 | `services/` | `project_service`, `documentation_service` (generate, preview diff, apply with backup), `drift_detector`, `watcher` (Watchdog), `ollama_service`, `llm_documenter`, `dataset_service`, `training_service`, `evaluation_service`, `history` |
 | `routes/` | REST API: projects, documentation, drift, llm, dataset, training, evaluation, system |
 
