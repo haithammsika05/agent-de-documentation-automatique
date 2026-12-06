@@ -24,12 +24,13 @@ la macro \ecran de main.tex coupe la barre latérale, \ecran* la garde.
 
 COMPILER
 --------
-rapport.pdf a été compilé le 6/12/2026 avec Tectonic 0.17.0 (moteur XeTeX) :
+« rapport docuagent.pdf » a été compilé le 6/12/2026 avec Tectonic 0.17.0 (moteur XeTeX) :
 20 pages A4 annexes comprises, aucune erreur, aucun « ?? » dans le PDF,
 2 lignes légèrement trop longues (3,7 pt dans le tableau de l'API, 8,3 pt dans
 une entrée de la bibliographie). Les pages ont été rendues en images et relues.
 
-  Option 1 - Tectonic : tectonic -X compile main.tex   (produit main.pdf)
+  Option 1 - Tectonic : tectonic -X compile main.tex   (produit main.pdf, à renommer
+             en « rapport docuagent.pdf »)
   Option 2 - Overleaf : importer le ZIP, compilateur XeLaTeX.
   Option 3 - local (TeX Live ou MiKTeX) : latexmk -xelatex main.tex
 
