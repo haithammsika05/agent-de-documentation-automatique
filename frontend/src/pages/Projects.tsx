@@ -1,186 +1,147 @@
-import { CheckCircle2, Eye, EyeOff, FileArchive, FolderKanban, RefreshCw, Trash2, Upload } from "lucide-react";
-import { useRef, useState, type DragEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { BookOpenText, CheckCircle2, Code2, Eye, EyeOff, FolderKanban, RefreshCw, Search, Trash2, Upload } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Alert, Empty, ErrorAlert, Progress } from "@/components/ui/feedback";
-import { Field, Input } from "@/components/ui/input";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Empty, ErrorAlert, Spinner } from "@/components/ui/feedback";
+import { Input, Select } from "@/components/ui/input";
 import { PageHeader, Table, Td, Th, Tr } from "@/components/ui/misc";
-import { api, type Project } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useProjects } from "@/lib/project-context";
+import { useToast } from "@/lib/toast-context";
 import { cn, formatDate } from "@/lib/utils";
 
 export default function Projects() {
-  const { projects, refresh, select, current, error: listError } = useProjects();
-  const [file, setFile] = useState<File | null>(null);
-  const [name, setName] = useState("");
+  const { projects, refresh, select, current, loading, error: listError } = useProjects();
+  const toast = useToast();
+  const nav = useNavigate();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<Project | null>(null);
-  const [drag, setDrag] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const nav = useNavigate();
+  const [q, setQ] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
 
-  const pick = (f?: File | null) => {
-    setDone(null);
-    setError(null);
-    if (!f) return;
-    if (!f.name.toLowerCase().endsWith(".zip")) {
-      setError("Only .zip archives are accepted.");
-      return;
-    }
-    setFile(f);
-    if (!name) setName(f.name.replace(/\.zip$/i, ""));
-  };
-
-  const upload = async () => {
-    if (!file) return;
-    setBusy("upload");
-    setError(null);
-    const form = new FormData();
-    form.append("file", file);
-    if (name.trim()) form.append("name", name.trim());
-    form.append("analyze", "true");
-    try {
-      const p = await api.upload<Project>("/api/projects/upload", form);
-      setDone(p);
-      setFile(null);
-      setName("");
-      await refresh();
-      select(p.id);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
-  };
+  const filtered = useMemo(
+    () =>
+      projects.filter(
+        (p) =>
+          (!statusFilter || p.status === statusFilter) &&
+          (!q.trim() ||
+            p.name.toLowerCase().includes(q.toLowerCase()) ||
+            Object.keys(p.languages ?? {}).some((l) => l.toLowerCase().includes(q.toLowerCase()))),
+      ),
+    [projects, q, statusFilter],
+  );
 
   const act = async (id: string, what: "analyze" | "delete" | "watch") => {
     setBusy(`${what}:${id}`);
     setError(null);
     try {
-      if (what === "analyze") await api.post(`/api/projects/${id}/analyze`);
+      const target = projects.find((x) => x.id === id);
+      if (what === "analyze") {
+        await api.post(`/api/projects/${id}/analyze`);
+        toast.success("Analyse terminée", `Le projet « ${target?.name ?? id} » a été réanalysé.`);
+      }
       if (what === "delete") {
-        if (!confirm("Delete this project, its analyses and generated documentation? The original archive is not kept.")) return;
+        if (!confirm("Supprimer ce projet, ses analyses et sa documentation générée ?")) return;
         await api.del(`/api/projects/${id}`);
+        toast.info("Projet supprimé", target?.name);
       }
       if (what === "watch") {
-        const p = projects.find((x) => x.id === id);
-        await api.post(`/api/projects/${id}/watch/${p?.watching ? "stop" : "start"}`);
+        await api.post(`/api/projects/${id}/watch/${target?.watching ? "stop" : "start"}`);
+        toast.success(target?.watching ? "Surveillance arrêtée" : "Surveillance activée", target?.name);
       }
       await refresh();
     } catch (e) {
-      setError((e as Error).message);
+      const msg = (e as Error).message;
+      setError(msg);
+      toast.error("Action impossible", msg);
     } finally {
       setBusy(null);
     }
-  };
-
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault();
-    setDrag(false);
-    pick(e.dataTransfer.files?.[0]);
   };
 
   return (
     <>
       <PageHeader
         icon={<FolderKanban />}
-        title="Projects"
-        description="Import a code base as a ZIP archive. It is extracted safely (no path traversal, no symlinks, size limits) and only parsed — never executed."
-      />
-      <Card>
-        <CardHeader title="Import a ZIP archive" icon={<Upload />} />
-        <CardBody className="grid gap-5 md:grid-cols-[1fr_320px]">
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDrag(true);
-            }}
-            onDragLeave={() => setDrag(false)}
-            onDrop={onDrop}
-            onClick={() => inputRef.current?.click()}
-            className={cn(
-              "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 py-10 text-center transition",
-              drag ? "border-violet-400 bg-violet-500/10" : "border-white/10 hover:border-violet-400/50 hover:bg-white/[0.02]",
-            )}
-          >
-            <div className="rounded-2xl bg-violet-500/15 p-4 text-violet-300">
-              <FileArchive className="size-8" />
-            </div>
-            {file ? (
-              <div>
-                <div className="font-medium text-white">{file.name}</div>
-                <div className="text-xs text-slate-400">{(file.size / 1024 / 1024).toFixed(2)} MB</div>
-              </div>
-            ) : (
-              <div>
-                <div className="font-medium text-white">Drop a .zip here or click to browse</div>
-                <div className="text-xs text-slate-400">Python, JavaScript, TypeScript and Java are analysed</div>
-              </div>
-            )}
-            <input ref={inputRef} type="file" accept=".zip" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
-          </div>
-          <div className="space-y-4">
-            <Field label="Project name" hint="Defaults to the archive name">
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="my-api" />
-            </Field>
-            <Button className="w-full" disabled={!file} loading={busy === "upload"} onClick={upload}>
-              <Upload /> Import and analyse
+        title="Mes projets"
+        description="Gérez les dépôts importés, sélectionnez le projet actif pour l'analyse et activez la surveillance en direct."
+        actions={
+          <Link to="/import">
+            <Button>
+              <Upload /> Importer un projet
             </Button>
-            {busy === "upload" && <Progress value={60} className="animate-pulse-soft" />}
-            {done && (
-              <Alert tone="success" title={`${done.name} imported`}>
-                {done.summary?.source_files ?? 0} source files, {done.summary?.functions ?? 0} functions, {done.summary?.endpoints ?? 0} endpoints.{" "}
-                <button className="underline" onClick={() => nav("/analysis")}>
-                  Open the analysis →
-                </button>
-              </Alert>
-            )}
-            <ErrorAlert error={error} />
-          </div>
-        </CardBody>
-      </Card>
+          </Link>
+        }
+      />
+      <ErrorAlert error={error || listError} />
 
-      <Card className="mt-6">
-        <CardHeader title="Imported projects" description={`${projects.length} project(s)`} icon={<FolderKanban />} />
-        <ErrorAlert error={listError} />
-        {projects.length ? (
+      <Card className="mt-4">
+        <CardHeader
+          title="Projets enregistrés"
+          description={`${filtered.length} projet(s) affiché(s) sur ${projects.length}`}
+          icon={<FolderKanban />}
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                <Input className="w-52 pl-9" placeholder="Rechercher un projet…" value={q} onChange={(e) => setQ(e.target.value)} />
+              </div>
+              <Select className="w-40" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <option value="">Tous les statuts</option>
+                <option value="analyzed">analyzed</option>
+                <option value="documented">documented</option>
+                <option value="imported">imported</option>
+              </Select>
+            </div>
+          }
+        />
+
+        {loading && !projects.length ? (
+          <Spinner />
+        ) : filtered.length ? (
           <Table>
             <thead>
               <tr>
-                <Th>Name</Th>
-                <Th>Status</Th>
-                <Th>Languages</Th>
-                <Th className="text-right">Files</Th>
-                <Th className="text-right">Functions</Th>
+                <Th>Nom</Th>
+                <Th>Statut</Th>
+                <Th>Langages</Th>
+                <Th className="text-right">Fichiers</Th>
+                <Th className="text-right">Fonctions</Th>
                 <Th className="text-right">Endpoints</Th>
-                <Th className="text-right">Doc %</Th>
-                <Th>Imported</Th>
+                <Th className="text-right">Couv. doc</Th>
+                <Th>Importé le</Th>
                 <Th className="text-right">Actions</Th>
               </tr>
             </thead>
             <tbody>
-              {projects.map((p) => (
-                <Tr key={p.id} className={cn(current?.id === p.id && "bg-violet-500/[0.06]")}>
+              {filtered.map((p) => (
+                <Tr key={p.id} className={cn(current?.id === p.id && "bg-violet-500/[0.08]")}>
                   <Td>
-                    <button className="flex items-center gap-2 font-medium text-white hover:text-violet-200" onClick={() => select(p.id)}>
-                      {current?.id === p.id && <CheckCircle2 className="size-4 text-violet-300" />}
+                    <button
+                      type="button"
+                      className="flex items-center gap-2 font-medium text-[var(--text-primary)] hover:text-violet-500"
+                      onClick={() => {
+                        select(p.id);
+                        toast.info("Projet actif sélectionné", p.name);
+                      }}
+                    >
+                      {current?.id === p.id && <CheckCircle2 className="size-4 text-violet-500 dark:text-violet-300" />}
                       {p.name}
                     </button>
                   </Td>
                   <Td>
-                    <div className="flex gap-1">
+                    <div className="flex flex-wrap gap-1">
                       <Badge tone={p.status === "documented" ? "green" : p.status === "analyzed" ? "blue" : "default"}>{p.status}</Badge>
-                      {p.watching && <Badge tone="violet">watching</Badge>}
+                      {p.watching && <Badge tone="violet">surveillé</Badge>}
                     </div>
                   </Td>
                   <Td>
                     <div className="flex flex-wrap gap-1">
                       {Object.entries(p.languages ?? {}).map(([l, n]) => (
                         <Badge key={l}>
-                          {l} {n}
+                          {l} ({n})
                         </Badge>
                       ))}
                     </div>
@@ -188,24 +149,46 @@ export default function Projects() {
                   <Td className="text-right tabular-nums">{p.file_count}</Td>
                   <Td className="text-right tabular-nums">{p.summary?.functions ?? "—"}</Td>
                   <Td className="text-right tabular-nums">{p.summary?.endpoints ?? "—"}</Td>
-                  <Td className="text-right tabular-nums">{p.summary?.doc_score ?? "—"}</Td>
-                  <Td className="text-xs text-slate-400">{formatDate(p.created_at)}</Td>
+                  <Td className="text-right tabular-nums">{p.summary?.doc_score !== undefined ? `${p.summary.doc_score} %` : "—"}</Td>
+                  <Td className="text-xs text-[var(--text-muted)]">{formatDate(p.created_at)}</Td>
                   <Td>
                     <div className="flex justify-end gap-1">
-                      <Button size="sm" variant="ghost" title="Re-analyse" loading={busy === `analyze:${p.id}`} onClick={() => act(p.id, "analyze")}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        title="Ouvrir l'analyse"
+                        onClick={() => {
+                          select(p.id);
+                          nav("/analysis");
+                        }}
+                      >
+                        <Code2 />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        title="Ouvrir la documentation"
+                        onClick={() => {
+                          select(p.id);
+                          nav("/documentation");
+                        }}
+                      >
+                        <BookOpenText />
+                      </Button>
+                      <Button size="sm" variant="ghost" title="Réanalyser" loading={busy === `analyze:${p.id}`} onClick={() => act(p.id, "analyze")}>
                         <RefreshCw />
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
-                        title={p.watching ? "Stop watching" : "Watch for changes"}
+                        title={p.watching ? "Arrêter la surveillance" : "Surveiller les changements"}
                         loading={busy === `watch:${p.id}`}
                         onClick={() => act(p.id, "watch")}
                       >
                         {p.watching ? <EyeOff /> : <Eye />}
                       </Button>
-                      <Button size="sm" variant="ghost" title="Delete" loading={busy === `delete:${p.id}`} onClick={() => act(p.id, "delete")}>
-                        <Trash2 className="text-rose-300" />
+                      <Button size="sm" variant="ghost" title="Supprimer" loading={busy === `delete:${p.id}`} onClick={() => act(p.id, "delete")}>
+                        <Trash2 className="text-rose-500 dark:text-rose-300" />
                       </Button>
                     </div>
                   </Td>
@@ -214,8 +197,18 @@ export default function Projects() {
             </tbody>
           </Table>
         ) : (
-          <Empty icon={<FolderKanban />} title="No project imported yet">
-            Use the form above to import your first code base.
+          <Empty
+            icon={<FolderKanban />}
+            title={projects.length ? "Aucun projet ne correspond à la recherche" : "Aucun projet importé"}
+            action={
+              !projects.length ? (
+                <Link to="/import">
+                  <Button>Importer un premier projet</Button>
+                </Link>
+              ) : undefined
+            }
+          >
+            {projects.length ? "Modifiez votre filtre ou votre terme de recherche." : "Importez une archive ZIP pour commencer."}
           </Empty>
         )}
       </Card>

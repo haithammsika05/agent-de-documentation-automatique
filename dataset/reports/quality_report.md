@@ -1,6 +1,6 @@
 # DocuAgent-CodeDoc Dataset — Quality report
 
-_Generated 2026-12-05T21:38:03+00:00 by `dataset/scripts/statistics.py` from the files on disk._
+_Generated 2026-12-07T14:46:50+00:00 by `dataset/scripts/statistics.py` from the files on disk._
 
 ## Summary
 

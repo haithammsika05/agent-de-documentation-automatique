@@ -21,7 +21,7 @@ async function request<T>(method: string, url: string, body?: unknown, isForm = 
   try {
     res = await fetch(url, init);
   } catch {
-    throw new ApiError(0, "Backend unreachable — is the API running on port 8000?");
+    throw new ApiError(0, "Backend inaccessible — le serveur API tourne-t-il sur le port 8000 ?");
   }
   if (res.status === 204) return undefined as T;
   const text = await res.text();
@@ -61,6 +61,39 @@ export const api = {
   put: <T>(url: string, body?: unknown) => request<T>("PUT", url, body ?? {}),
   del: <T>(url: string) => request<T>("DELETE", url),
   upload: <T>(url: string, form: FormData) => request<T>("POST", url, form, true),
+  uploadWithProgress: <T>(url: string, form: FormData, onProgress?: (pct: number) => void): Promise<T> =>
+    new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", url);
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && onProgress) {
+          onProgress(Math.round((ev.loaded / ev.total) * 100));
+        }
+      };
+      xhr.onload = () => {
+        const text = xhr.responseText || "";
+        let data: unknown = text;
+        try {
+          data = text ? JSON.parse(text) : null;
+        } catch {
+          /* plain text */
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(data as T);
+        } else {
+          const detail = (data as { detail?: unknown })?.detail;
+          const msg =
+            typeof detail === "string"
+              ? detail
+              : Array.isArray(detail)
+                ? detail.map((d) => d.msg).join("; ")
+                : `HTTP ${xhr.status}`;
+          reject(new ApiError(xhr.status, msg));
+        }
+      };
+      xhr.onerror = () => reject(new ApiError(0, "Backend inaccessible — le serveur API tourne-t-il sur le port 8000 ?"));
+      xhr.send(form);
+    }),
 };
 
 /* ---------------------------------------------------------------- types */
@@ -88,8 +121,6 @@ export interface Project {
   languages: Record<string, number>;
   watching: boolean;
   summary: Summary | null;
-  drift_score: number | null;
-  drift_issues: number | null;
 }
 
 export interface Param {
@@ -182,30 +213,6 @@ export interface Analysis {
   errors: string[];
   summary: Summary;
   duration_sec: number;
-}
-
-export interface DriftIssue {
-  type: string;
-  severity: string;
-  file: string;
-  line: number;
-  element: string;
-  message: string;
-  expected?: unknown;
-  found?: unknown;
-  suggestion?: string;
-}
-
-export interface DriftReport {
-  id: number;
-  created_at: string;
-  trigger: string;
-  changed_files: string[];
-  score: number;
-  total: number;
-  by_type: Record<string, number>;
-  by_severity: Record<string, number>;
-  issues: DriftIssue[];
 }
 
 export interface DocMeta {
