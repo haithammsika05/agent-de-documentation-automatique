@@ -19,12 +19,16 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.06] px-5 py-4", className)}>
+    <div className={cn("flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4", className)}>
       <div className="flex min-w-0 items-start gap-3">
-        {icon && <div className="mt-0.5 rounded-lg bg-violet-500/15 p-2 text-violet-300 [&_svg]:size-4">{icon}</div>}
+        {icon && (
+          <div className="mt-0.5 rounded-lg bg-violet-500/15 p-2 text-violet-600 dark:text-violet-300 [&_svg]:size-4">
+            {icon}
+          </div>
+        )}
         <div className="min-w-0">
-          <h3 className="font-semibold text-white">{title}</h3>
-          {description && <p className="mt-0.5 text-xs text-slate-400">{description}</p>}
+          <h3 className="font-semibold text-[var(--text-primary)]">{title}</h3>
+          {description && <p className="mt-0.5 text-xs text-[var(--text-muted)]">{description}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

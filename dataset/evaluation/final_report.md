@@ -1,111 +1,113 @@
 # DocuAgent — AI evaluation report
 
-_Run 2026-12-06T00:52:57+00:00 on 7 examples of the held-out test split (never seen in training)._
+_Run 2026-12-06T13:44:02+00:00 on 35 examples of the held-out test split (never seen in training)._
 
 ## Modes
 
 | Mode | Status | Model | Mean latency (ms) | Errors |
 |---|---|---|---:|---:|
-| static | completed | — | 7.3 | 0 |
-| ollama_base | completed | qwen2.5-coder:7b | 187806.5 | 0 |
-| finetuned | not_run | docuagent-coder | — | — |
+| static | completed | — | 66.0 | 0 |
+| ollama_base | not_run | — | — | — |
+| finetuned | not_run | — | — | — |
 
-**finetuned** not evaluated: Model 'docuagent-coder' is not installed in Ollama. No fine-tuned model exists yet: training has not been run on a GPU machine.
+**ollama_base** not evaluated: Ollama not reachable at http://127.0.0.1:11434.
+
+**finetuned** not evaluated: Ollama not reachable at http://127.0.0.1:11434.
 
 ## api_documentation
 
-| Metric | static | ollama_base |
-|---|---:|---:|
-| endpoint_f1 | 1.0 | 0.0 |
-| endpoint_precision | 1.0 | 0.0 |
-| endpoint_recall | 1.0 | 0.0 |
-| format_valid | 1.0 | 1.0 |
-| path_params_em | 1.0 | — |
-| rouge_l | 0.8369 | 0.2832 |
-| status_f1 | 1.0 | — |
+| Metric | static |
+|---|---:|
+| endpoint_f1 | 1.0 |
+| endpoint_precision | 1.0 |
+| endpoint_recall | 1.0 |
+| format_valid | 1.0 |
+| path_params_em | 1.0 |
+| rouge_l | 0.7965 |
+| status_f1 | 1.0 |
 
 ## architecture_explanation
 
-| Metric | static | ollama_base |
-|---|---:|---:|
-| format_valid | 1.0 | 1.0 |
-| invented_file_rate | 0.0 | 0.0 |
-| rouge_l | 1.0 | 0.1772 |
+| Metric | static |
+|---|---:|
+| format_valid | 1.0 |
+| invented_file_rate | 0.0 |
+| rouge_l | 0.9492 |
 
 ## class_documentation
 
-| Metric | static | ollama_base |
-|---|---:|---:|
-| format_valid | 1.0 | 1.0 |
-| hallucination_rate | 0.0 | — |
-| method_f1 | 1.0 | 0.0 |
-| rouge_l | 1.0 | 0.4022 |
+| Metric | static |
+|---|---:|
+| format_valid | 1.0 |
+| hallucination_rate | 0.0 |
+| method_f1 | 1.0 |
+| rouge_l | 0.8791 |
 
 ## drift_detection
 
-| Metric | static | ollama_base |
-|---|---:|---:|
-| issue_f1 | 1.0 | 0.0 |
-| issue_precision | 1.0 | 0.0 |
-| issue_recall | 1.0 | 0.0 |
-| json_valid | 1.0 | 1.0 |
-| status_accuracy | 1.0 | 0.0 |
+| Metric | static |
+|---|---:|
+| issue_f1 | 1.0 |
+| issue_precision | 1.0 |
+| issue_recall | 1.0 |
+| json_valid | 1.0 |
+| status_accuracy | 1.0 |
 
 ## function_documentation
 
-| Metric | static | ollama_base |
-|---|---:|---:|
-| format_valid | 1.0 | 0.0 |
-| hallucination_rate | 0.0 | — |
-| param_f1 | 1.0 | 0.0 |
-| param_precision | 1.0 | 0.0 |
-| param_recall | 1.0 | 0.0 |
-| param_type_accuracy | 1.0 | 0.0 |
-| raises_f1 | 1.0 | 1.0 |
-| return_type_em | 1.0 | 0.0 |
-| rouge_l | 1.0 | 0.2436 |
+| Metric | static |
+|---|---:|
+| format_valid | 1.0 |
+| hallucination_rate | 0.0 |
+| param_f1 | 1.0 |
+| param_precision | 1.0 |
+| param_recall | 1.0 |
+| param_type_accuracy | 1.0 |
+| raises_f1 | 1.0 |
+| return_type_em | 1.0 |
+| rouge_l | 0.594 |
 
 ## module_documentation
 
-| Metric | static | ollama_base |
-|---|---:|---:|
-| format_valid | 1.0 | 1.0 |
-| hallucination_rate | 0.0 | — |
-| rouge_l | 0.5049 | 0.2938 |
+| Metric | static |
+|---|---:|
+| format_valid | 1.0 |
+| hallucination_rate | 0.0 |
+| rouge_l | 0.7627 |
 
 ## readme_generation
 
-| Metric | static | ollama_base |
-|---|---:|---:|
-| endpoint_f1 | 1.0 | 0.0 |
-| format_valid | 1.0 | 0.0 |
-| rouge_l | 0.9155 | 0.1718 |
+| Metric | static |
+|---|---:|
+| endpoint_f1 | 1.0 |
+| format_valid | 1.0 |
+| rouge_l | 0.9261 |
 
 ## All tasks
 
-| Metric | static | ollama_base |
-|---|---:|---:|
-| endpoint_f1 | 1.0 | 0.0 |
-| endpoint_precision | 1.0 | 0.0 |
-| endpoint_recall | 1.0 | 0.0 |
-| format_valid | 1.0 | 0.6667 |
-| hallucination_rate | 0.0 | — |
-| invented_file_rate | 0.0 | 0.0 |
-| issue_f1 | 1.0 | 0.0 |
-| issue_precision | 1.0 | 0.0 |
-| issue_recall | 1.0 | 0.0 |
-| json_valid | 1.0 | 1.0 |
-| method_f1 | 1.0 | 0.0 |
-| param_f1 | 1.0 | 0.0 |
-| param_precision | 1.0 | 0.0 |
-| param_recall | 1.0 | 0.0 |
-| param_type_accuracy | 1.0 | 0.0 |
-| path_params_em | 1.0 | — |
-| raises_f1 | 1.0 | 1.0 |
-| return_type_em | 1.0 | 0.0 |
-| rouge_l | 0.8762 | 0.262 |
-| status_accuracy | 1.0 | 0.0 |
-| status_f1 | 1.0 | — |
+| Metric | static |
+|---|---:|
+| endpoint_f1 | 1.0 |
+| endpoint_precision | 1.0 |
+| endpoint_recall | 1.0 |
+| format_valid | 1.0 |
+| hallucination_rate | 0.0 |
+| invented_file_rate | 0.0 |
+| issue_f1 | 1.0 |
+| issue_precision | 1.0 |
+| issue_recall | 1.0 |
+| json_valid | 1.0 |
+| method_f1 | 1.0 |
+| param_f1 | 1.0 |
+| param_precision | 1.0 |
+| param_recall | 1.0 |
+| param_type_accuracy | 1.0 |
+| path_params_em | 1.0 |
+| raises_f1 | 1.0 |
+| return_type_em | 1.0 |
+| rouge_l | 0.8179 |
+| status_accuracy | 1.0 |
+| status_f1 | 1.0 |
 
 ## Reading these numbers
 

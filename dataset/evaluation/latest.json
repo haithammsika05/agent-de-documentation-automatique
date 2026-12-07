@@ -1,28 +1,28 @@
 {
-  "created_at": "2026-12-06T00:52:57+00:00",
-  "test_examples": 7,
-  "limit": 7,
+  "created_at": "2026-12-06T13:44:02+00:00",
+  "test_examples": 35,
+  "limit": 35,
   "seed": 42,
   "modes": {
     "static": {
       "status": "completed",
       "model": null,
       "errors": 0,
-      "mean_latency_ms": 7.3,
+      "mean_latency_ms": 66.0,
       "metrics": {
         "api_documentation": {
           "format_valid": 1.0,
-          "rouge_l": 0.8369,
+          "rouge_l": 0.7965,
           "endpoint_precision": 1.0,
           "endpoint_recall": 1.0,
           "endpoint_f1": 1.0,
           "status_f1": 1.0,
           "path_params_em": 1.0,
-          "n": 1
+          "n": 5
         },
         "_all": {
           "format_valid": 1.0,
-          "rouge_l": 0.8762,
+          "rouge_l": 0.8179,
           "endpoint_precision": 1.0,
           "endpoint_recall": 1.0,
           "endpoint_f1": 1.0,
@@ -42,20 +42,20 @@
           "param_type_accuracy": 1.0,
           "return_type_em": 1.0,
           "raises_f1": 1.0,
-          "n": 7
+          "n": 35
         },
         "architecture_explanation": {
           "format_valid": 1.0,
-          "rouge_l": 1.0,
+          "rouge_l": 0.9492,
           "invented_file_rate": 0.0,
-          "n": 1
+          "n": 5
         },
         "class_documentation": {
           "format_valid": 1.0,
           "hallucination_rate": 0.0,
-          "rouge_l": 1.0,
+          "rouge_l": 0.8791,
           "method_f1": 1.0,
-          "n": 1
+          "n": 5
         },
         "drift_detection": {
           "json_valid": 1.0,
@@ -63,118 +63,42 @@
           "issue_precision": 1.0,
           "issue_recall": 1.0,
           "issue_f1": 1.0,
-          "n": 1
+          "n": 5
         },
         "function_documentation": {
           "format_valid": 1.0,
           "hallucination_rate": 0.0,
-          "rouge_l": 1.0,
+          "rouge_l": 0.594,
           "param_precision": 1.0,
           "param_recall": 1.0,
           "param_f1": 1.0,
           "param_type_accuracy": 1.0,
           "return_type_em": 1.0,
           "raises_f1": 1.0,
-          "n": 1
+          "n": 5
         },
         "module_documentation": {
           "format_valid": 1.0,
           "hallucination_rate": 0.0,
-          "rouge_l": 0.5049,
-          "n": 1
+          "rouge_l": 0.7627,
+          "n": 5
         },
         "readme_generation": {
           "format_valid": 1.0,
-          "rouge_l": 0.9155,
+          "rouge_l": 0.9261,
           "endpoint_f1": 1.0,
-          "n": 1
+          "n": 5
         }
       }
     },
     "ollama_base": {
-      "status": "completed",
-      "model": "qwen2.5-coder:7b",
-      "errors": 0,
-      "mean_latency_ms": 187806.5,
-      "metrics": {
-        "api_documentation": {
-          "format_valid": 1.0,
-          "rouge_l": 0.2832,
-          "endpoint_precision": 0.0,
-          "endpoint_recall": 0.0,
-          "endpoint_f1": 0.0,
-          "n": 1
-        },
-        "_all": {
-          "format_valid": 0.6667,
-          "rouge_l": 0.262,
-          "endpoint_precision": 0.0,
-          "endpoint_recall": 0.0,
-          "endpoint_f1": 0.0,
-          "invented_file_rate": 0.0,
-          "method_f1": 0.0,
-          "json_valid": 1.0,
-          "status_accuracy": 0.0,
-          "issue_precision": 0.0,
-          "issue_recall": 0.0,
-          "issue_f1": 0.0,
-          "param_precision": 0.0,
-          "param_recall": 0.0,
-          "param_f1": 0.0,
-          "param_type_accuracy": 0.0,
-          "return_type_em": 0.0,
-          "raises_f1": 1.0,
-          "n": 7
-        },
-        "architecture_explanation": {
-          "format_valid": 1.0,
-          "rouge_l": 0.1772,
-          "invented_file_rate": 0.0,
-          "n": 1
-        },
-        "class_documentation": {
-          "format_valid": 1.0,
-          "rouge_l": 0.4022,
-          "method_f1": 0.0,
-          "n": 1
-        },
-        "drift_detection": {
-          "json_valid": 1.0,
-          "status_accuracy": 0.0,
-          "issue_precision": 0.0,
-          "issue_recall": 0.0,
-          "issue_f1": 0.0,
-          "n": 1
-        },
-        "function_documentation": {
-          "format_valid": 0.0,
-          "rouge_l": 0.2436,
-          "param_precision": 0.0,
-          "param_recall": 0.0,
-          "param_f1": 0.0,
-          "param_type_accuracy": 0.0,
-          "return_type_em": 0.0,
-          "raises_f1": 1.0,
-          "n": 1
-        },
-        "module_documentation": {
-          "format_valid": 1.0,
-          "rouge_l": 0.2938,
-          "n": 1
-        },
-        "readme_generation": {
-          "format_valid": 0.0,
-          "rouge_l": 0.1718,
-          "endpoint_f1": 0.0,
-          "n": 1
-        }
-      }
+      "status": "not_run",
+      "reason": "Ollama not reachable at http://127.0.0.1:11434."
     },
     "finetuned": {
       "status": "not_run",
-      "reason": "Model 'docuagent-coder' is not installed in Ollama. No fine-tuned model exists yet: training has not been run on a GPU machine.",
-      "model": "docuagent-coder"
+      "reason": "Ollama not reachable at http://127.0.0.1:11434."
     }
   },
-  "file": "results_20261206T011456.json"
+  "file": "results_20261206T134416.json"
 }
