@@ -51,6 +51,7 @@ def dashboard(db: Session = Depends(get_db)):
     llm_runs = db.scalar(select(func.count()).select_from(LLMRun)) or 0
     ollama = OllamaService(rt["ollama_base_url"]).status()
     ds = dataset_service.statistics()
+    models = training_service.models_status()
     ev = evaluation_service.latest_report()
     tr = training_service.status()
     events = db.scalars(select(HistoryEvent).order_by(HistoryEvent.id.desc()).limit(8))
@@ -60,11 +61,12 @@ def dashboard(db: Session = Depends(get_db)):
         "watching": list(watcher_manager.observers),
         "ollama": {"reachable": ollama["reachable"], "version": ollama.get("server_version"), "model": rt["ollama_model"],
                    "mode": rt["generation_mode"]},
-        "dataset": {"available": ds.get("available", False), "verified": ds.get("final_verified"), "target": ds.get("target_total"),
-                    "by_category": ds.get("by_category", {})},
-        "training": {"state": tr.get("state"), "trained": tr.get("trained", False)},
+        "dataset": {"available": ds.get("available", False), "name": ds.get("dataset"), "total": ds.get("total_examples"),
+                    "train": ds.get("train_examples"), "validation": ds.get("validation_examples"), "test": ds.get("test_examples")},
+        "training": {"state": tr.get("state"), "trained": tr.get("trained", False),
+                     "finetuned_available": models["finetuned"]["available"]},
         "evaluation": {"available": ev is not None, "created_at": ev.get("created_at") if ev else None,
-                       "modes": {m: v["status"] for m, v in (ev or {}).get("modes", {}).items()}},
+                       "models": {m: v["status"] for m, v in (ev or {}).get("results", {}).items()}},
         "events": [{"kind": e.kind, "message": e.message, "created_at": e.created_at, "project_id": e.project_id} for e in events],
     }
 
@@ -86,7 +88,7 @@ def get_settings_route(db: Session = Depends(get_db)):
     s = get_settings()
     return {"runtime": runtime_settings(db),
             "static": {"app_version": s.app_version, "max_upload_mb": s.max_upload_mb, "max_files_per_project": s.max_files_per_project,
-                       "max_file_kb": s.max_file_kb, "data_dir": str(s.data_dir), "dataset_dir": str(s.dataset_dir),
+                       "max_file_kb": s.max_file_kb, "data_dir": str(s.data_dir), "training_config": str(s.training_config),
                        "training_dir": str(s.training_dir), "cors_origins": s.cors_origins}}
 
 

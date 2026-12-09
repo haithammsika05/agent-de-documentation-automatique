@@ -1,150 +1,211 @@
-"""LoRA / QLoRA fine-tuning of Qwen2.5-Coder on the DocuAgent-CodeDoc dataset.
+"""LoRA fine-tuning of Qwen2.5-Coder on CodeSearchNet-Python (input: Python code -> output: description).
 
-    python -m training.scripts.train --dry-run     # validate config + data + resources, no model loaded
-    python -m training.scripts.train               # real training (refused when check_resources fails)
+    python -m training.scripts.train --dry-run                    # check config, data and resources; no model loaded
+    python -m training.scripts.train                              # experimental run (training.max_train_samples)
+    python -m training.scripts.train --max-samples 2000 --epochs 2
+    python -m training.scripts.train --full                       # the whole training split (GPU recommended)
 
-Backends: Unsloth (fast, when installed) or Hugging Face transformers + PEFT + TRL.
-Progress is written to training/logs/status.json and training/logs/train_log.jsonl, which the Fine-Tuning page reads.
-The status is only set to ``completed`` after the trainer actually finished and the adapter was saved.
+Each run lives in training/checkpoints/<run_id>/ (Trainer checkpoints, best adapter, loss_history.csv,
+run_summary.json).  The validation loss of the *original* model is measured first (a fresh LoRA adapter is an
+exact no-op), then after training.  The adapter is promoted to models/finetuned only when validate.py confirms
+it beats the base model; the base model in models/base is never modified.
+Progress is written to training/logs/status.json (read by the "Dataset & Entrainement" page).
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import sys
+import time
 import traceback
+from pathlib import Path
 
 from training.scripts.check_resources import check
-from training.scripts.common import load_config, log, now, resolve, write_status
-from training.scripts.prepare_training import prepare
+from training.scripts.common import REPORTS, load_config, log, now, resolve, stamp, write_json, write_status
+from training.scripts.preprocess import load_split
 
 
-def load_rows(path) -> list[dict]:
-    return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+def plan(cfg: dict, n_train: int) -> dict:
+    t = cfg["training"]
+    eff = t["per_device_batch_size"] * t["gradient_accumulation_steps"]
+    steps_per_epoch = max(1, -(-n_train // eff))
+    return {"train_examples": n_train, "effective_batch": eff, "steps_per_epoch": steps_per_epoch,
+            "optimizer_steps": steps_per_epoch * t["epochs"], "epochs": t["epochs"], "base_model": cfg["model"]["base"],
+            "lora_r": cfg["lora"]["r"], "full_training": t["max_train_samples"] is None}
 
 
 def dry_run(cfg: dict) -> dict:
-    report = prepare(use_tokenizer=False)
-    resources = check(cfg)
-    train = load_rows(resolve(cfg["data"]["train_file"]))
-    val = load_rows(resolve(cfg["data"]["validation_file"]))
+    res = check(cfg)
     problems = []
+    try:
+        train = load_split(cfg, "train", cfg["training"]["max_train_samples"], cfg["training"]["seed"])
+        val = load_split(cfg, "validation", cfg["training"]["max_eval_samples"], cfg["training"]["seed"])
+    except SystemExit as exc:
+        train, val = [], []
+        problems.append(str(exc))
     for name, rows in (("train", train), ("validation", val)):
-        if not rows:
+        if not rows and not problems:
             problems.append(f"{name} split is empty")
-        for r in rows[:50]:
-            roles = [m["role"] for m in r["messages"]]
-            if roles != ["system", "user", "assistant"]:
-                problems.append(f"{r['id']}: unexpected roles {roles}")
-    hp = cfg["hyperparameters"]
-    eff_batch = hp["per_device_batch_size"] * hp["gradient_accumulation_steps"]
-    steps = (len(train) // max(eff_batch, 1) + 1) * hp["epochs"]
-    result = {"mode": "dry_run", "data": report, "resources": resources, "problems": problems,
-              "planned": {"examples": len(train), "effective_batch": eff_batch, "optimizer_steps": steps,
-                          "base_model": cfg["base_model"], "method": cfg["method"], "lora_r": cfg["lora"]["r"]},
-              "would_train": resources["can_train"] and not problems}
-    write_status(reset=True, state="dry_run_ok" if not problems else "dry_run_failed", mode="dry_run", finished_at=now(),
-                 planned=result["planned"], blockers=resources["blockers"], problems=problems, trained=False)
-    log("dry_run", examples=len(train), steps=steps, can_train=resources["can_train"])
+        bad = [r["id"] for r in rows if not r["code"].strip() or not r["target"].strip()]
+        if bad:
+            problems.append(f"{name}: {len(bad)} rows with empty code/target")
+    result = {"mode": "dry_run", "resources": res, "problems": problems, "planned": plan(cfg, len(train)),
+              "validation_examples": len(val), "would_train": res["can_train"] and not problems}
+    write_status(reset=True, state="dry_run_ok" if result["would_train"] else "dry_run_failed", mode="dry_run",
+                 finished_at=now(), planned=result["planned"], blockers=res["blockers"], problems=problems, trained=False)
+    log("dry_run", **{k: v for k, v in result["planned"].items()}, can_train=res["can_train"])
     return result
 
 
-def train(cfg: dict) -> None:
-    hp, lcfg = cfg["hyperparameters"], cfg["lora"]
-    out_dir = resolve(cfg["output"]["checkpoints_dir"])
-    adapter_dir = resolve(cfg["output"]["adapter_dir"])
-    use_unsloth = cfg.get("backend") == "unsloth" or (cfg.get("backend") == "auto" and _has("unsloth"))
-    write_status(reset=True, state="loading_model", mode="train", backend="unsloth" if use_unsloth else "peft", started_at=now(), trained=False,
-                 base_model=cfg["base_model"], pid=os.getpid())
-    from datasets import load_dataset
-    from transformers import TrainerCallback
+def train(cfg: dict, run_name: str | None = None, promote: bool = True) -> dict:
+    import torch
+    from datasets import Dataset
+    from peft import LoraConfig, get_peft_model
+    from transformers import AutoModelForCausalLM, AutoTokenizer, Trainer, TrainerCallback, TrainingArguments
 
-    data = load_dataset("json", data_files={"train": str(resolve(cfg["data"]["train_file"])),
-                                            "validation": str(resolve(cfg["data"]["validation_file"]))})
-    if use_unsloth:
-        from unsloth import FastLanguageModel
+    from training.scripts.summarizer import collate, encode_example, ensure_base_model, pick_device, set_threads
 
-        model, tokenizer = FastLanguageModel.from_pretrained(cfg["base_model"], max_seq_length=cfg["data"]["max_seq_length"],
-                                                             load_in_4bit=cfg["method"] == "qlora")
-        model = FastLanguageModel.get_peft_model(model, r=lcfg["r"], lora_alpha=lcfg["alpha"], lora_dropout=lcfg["dropout"],
-                                                 target_modules=lcfg["target_modules"], random_state=hp["seed"])
-    else:
-        import torch
-        from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-        from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    t, lcfg = cfg["training"], cfg["lora"]
+    run_id = run_name or f"run_{stamp()}"
+    run_dir = resolve(t["checkpoints_dir"]) / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    device = pick_device(cfg)
+    set_threads(cfg)
+    torch.manual_seed(t["seed"])
+    write_status(reset=True, state="loading", mode="train", run_id=run_id, run_dir=str(run_dir), device=device,
+                 started_at=now(), trained=False, base_model=cfg["model"]["base"], pid=os.getpid(),
+                 max_train_samples=t["max_train_samples"], epochs=t["epochs"])
 
-        tokenizer = AutoTokenizer.from_pretrained(cfg["base_model"])
-        quant = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True,
-                                   bnb_4bit_compute_dtype=torch.bfloat16) if cfg["method"] == "qlora" else None
-        model = AutoModelForCausalLM.from_pretrained(cfg["base_model"], quantization_config=quant, device_map="auto",
-                                                     torch_dtype=torch.bfloat16)
-        if quant is not None:
-            model = prepare_model_for_kbit_training(model)
-        model = get_peft_model(model, LoraConfig(r=lcfg["r"], lora_alpha=lcfg["alpha"], lora_dropout=lcfg["dropout"],
-                                                 target_modules=lcfg["target_modules"], task_type="CAUSAL_LM"))
+    train_rows = load_split(cfg, "train", t["max_train_samples"], t["seed"])
+    val_rows = load_split(cfg, "validation", t["max_eval_samples"], t["seed"])
+    p = plan(cfg, len(train_rows))
+    log("plan", run_id=run_id, device=device, **p)
 
-    def fmt(batch):
-        return {"text": [tokenizer.apply_chat_template(m, tokenize=False) for m in batch["messages"]]}
+    base_dir = ensure_base_model(cfg)
+    tokenizer = AutoTokenizer.from_pretrained(str(base_dir))
+    if tokenizer.pad_token_id is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    dtype = torch.bfloat16 if device == "cuda" and torch.cuda.is_bf16_supported() else torch.float32
+    model = AutoModelForCausalLM.from_pretrained(str(base_dir), dtype=dtype)
+    model = get_peft_model(model, LoraConfig(r=lcfg["r"], lora_alpha=lcfg["alpha"], lora_dropout=lcfg["dropout"],
+                                             target_modules=lcfg["target_modules"], task_type="CAUSAL_LM"))
+    trainable = sum(p_.numel() for p_ in model.parameters() if p_.requires_grad)
+    total = sum(p_.numel() for p_ in model.parameters())
 
-    data = data.map(fmt, batched=True, remove_columns=data["train"].column_names)
+    def enc(rows):
+        return Dataset.from_list([encode_example(tokenizer, r["code"], r["target"], cfg) for r in rows])
+
+    train_ds, val_ds = enc(train_rows), enc(val_rows)
+    history_file = run_dir / "loss_history.csv"
+    with history_file.open("w", newline="", encoding="utf-8") as fh:
+        csv.writer(fh).writerow(["step", "epoch", "train_loss", "eval_loss", "learning_rate", "time"])
 
     class StatusCallback(TrainerCallback):
         def on_log(self, args, state, control, logs=None, **kw):
             logs = logs or {}
-            log("train_step", step=state.global_step, max_steps=state.max_steps, epoch=round(state.epoch or 0, 3),
-                **{k: round(v, 5) if isinstance(v, float) else v for k, v in logs.items()})
-            write_status(state="training", step=state.global_step, max_steps=state.max_steps, epoch=state.epoch,
-                         last_logs=logs)
+            row = [state.global_step, round(state.epoch or 0, 4), logs.get("loss"), logs.get("eval_loss"),
+                   logs.get("learning_rate"), now()]
+            if row[2] is not None or row[3] is not None:
+                with history_file.open("a", newline="", encoding="utf-8") as fh:
+                    csv.writer(fh).writerow(row)
+            fields = {"state": "training", "step": state.global_step, "max_steps": state.max_steps,
+                      "epoch": round(state.epoch or 0, 3), "progress": round(state.global_step / max(state.max_steps, 1), 4)}
+            if "loss" in logs:
+                fields["train_loss"] = round(logs["loss"], 5)
+            if "eval_loss" in logs:
+                fields["eval_loss"] = round(logs["eval_loss"], 5)
+            write_status(**fields)
+            log("train_log", step=state.global_step, epoch=fields["epoch"],
+                **{k: round(v, 5) if isinstance(v, float) else v for k, v in logs.items() if k not in ("epoch", "step")})
 
-    from trl import SFTConfig, SFTTrainer
+    args = TrainingArguments(
+        output_dir=str(run_dir / "checkpoints"), num_train_epochs=t["epochs"], learning_rate=t["learning_rate"],
+        per_device_train_batch_size=t["per_device_batch_size"], per_device_eval_batch_size=t["per_device_batch_size"],
+        gradient_accumulation_steps=t["gradient_accumulation_steps"],
+        warmup_steps=int(round(t["warmup_ratio"] * p["optimizer_steps"])),
+        weight_decay=t["weight_decay"], lr_scheduler_type=t["lr_scheduler"], logging_steps=t["logging_steps"],
+        eval_strategy="steps", eval_steps=t["eval_steps"], save_strategy="steps", save_steps=t["save_steps"],
+        save_total_limit=t["save_total_limit"], load_best_model_at_end=True, metric_for_best_model="eval_loss",
+        greater_is_better=False, seed=t["seed"], report_to=[], use_cpu=device == "cpu",
+        bf16=dtype == torch.bfloat16, dataloader_num_workers=0, remove_unused_columns=False, disable_tqdm=False)
+    trainer = Trainer(model=model, args=args, train_dataset=train_ds, eval_dataset=val_ds,
+                      data_collator=collate(tokenizer), callbacks=[StatusCallback()])
 
-    args = SFTConfig(output_dir=str(out_dir), num_train_epochs=hp["epochs"], learning_rate=hp["learning_rate"],
-                     per_device_train_batch_size=hp["per_device_batch_size"], gradient_accumulation_steps=hp["gradient_accumulation_steps"],
-                     warmup_ratio=hp["warmup_ratio"], weight_decay=hp["weight_decay"], lr_scheduler_type=hp["lr_scheduler"],
-                     logging_steps=hp["logging_steps"], eval_strategy="steps", eval_steps=hp["eval_steps"],
-                     save_steps=hp["save_steps"], seed=hp["seed"], bf16=True, report_to=[],
-                     max_seq_length=cfg["data"]["max_seq_length"], dataset_text_field="text")
-    trainer = SFTTrainer(model=model, tokenizer=tokenizer, train_dataset=data["train"], eval_dataset=data["validation"],
-                         args=args, callbacks=[StatusCallback()])
-    write_status(state="training", step=0)
+    write_status(state="evaluating_base", trainable_params=trainable, total_params=total, planned=p)
+    base_eval = trainer.evaluate()["eval_loss"]  # LoRA B matrices start at zero: this is the original model
+    log("base_eval", eval_loss=round(base_eval, 5))
+    write_status(state="training", base_eval_loss=round(base_eval, 5), step=0, max_steps=p["optimizer_steps"], progress=0.0)
+    started = time.perf_counter()
     result = trainer.train()
-    metrics = trainer.evaluate()
+    runtime = round(time.perf_counter() - started, 1)
+    final_eval = trainer.evaluate()["eval_loss"]  # best checkpoint (load_best_model_at_end)
+
+    adapter_dir = run_dir / "adapter"
     model.save_pretrained(str(adapter_dir))
     tokenizer.save_pretrained(str(adapter_dir))
-    write_status(state="completed", trained=True, finished_at=now(), adapter_dir=str(adapter_dir),
-                 train_metrics=result.metrics, eval_metrics=metrics)
-    log("completed", adapter_dir=str(adapter_dir), **{k: v for k, v in metrics.items() if isinstance(v, (int, float))})
+    summary = {
+        "run_id": run_id, "created_at": now(), "device": device, "base_model": cfg["model"]["base"],
+        "dataset": cfg["dataset"]["hf_id"], "train_examples": len(train_rows), "validation_examples": len(val_rows),
+        "full_training": t["max_train_samples"] is None, "epochs": t["epochs"], "optimizer_steps": trainer.state.global_step,
+        "trainable_params": trainable, "total_params": total, "lora": lcfg,
+        "hyperparameters": {k: t[k] for k in ("learning_rate", "per_device_batch_size", "gradient_accumulation_steps",
+                                              "warmup_ratio", "lr_scheduler", "max_source_tokens", "max_target_tokens", "seed")},
+        "train_loss": round(result.metrics.get("train_loss", float("nan")), 5), "train_runtime_sec": runtime,
+        "base_eval_loss": round(base_eval, 5), "finetuned_eval_loss": round(final_eval, 5),
+        "best_checkpoint": trainer.state.best_model_checkpoint, "adapter_dir": str(adapter_dir),
+    }
+    write_json(run_dir / "run_summary.json", summary)
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    (REPORTS / "training_loss.csv").write_text(history_file.read_text(encoding="utf-8"), encoding="utf-8")
+    write_json(REPORTS / "training_summary.json", summary)
+    write_status(state="validating", trained=True, train_loss=summary["train_loss"], eval_loss=summary["finetuned_eval_loss"],
+                 base_eval_loss=summary["base_eval_loss"], train_runtime_sec=runtime, adapter_dir=str(adapter_dir))
+    log("trained", **{k: summary[k] for k in ("run_id", "train_loss", "base_eval_loss", "finetuned_eval_loss", "train_runtime_sec")})
 
+    from training.scripts.validate import validate_run
 
-def _has(module: str) -> bool:
-    import importlib.util
-
-    return importlib.util.find_spec(module) is not None
+    del trainer
+    verdict = validate_run(cfg, run_dir, promote=promote and cfg["training"].get("promote_if_better", True),
+                           model=model, tokenizer=tokenizer)
+    write_status(state="completed", finished_at=now(), validation=verdict, promoted=verdict["promoted"])
+    return {**summary, "validation": verdict}
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Fine-tune Qwen2.5-Coder with LoRA/QLoRA")
-    ap.add_argument("--dry-run", action="store_true", help="validate everything without loading the model")
+    ap = argparse.ArgumentParser(description="Fine-tune Qwen2.5-Coder (LoRA) on CodeSearchNet-Python")
+    ap.add_argument("--dry-run", action="store_true", help="validate config, data and resources without loading the model")
+    ap.add_argument("--max-samples", type=int, help="override training.max_train_samples")
+    ap.add_argument("--full", action="store_true", help="use the whole training split")
+    ap.add_argument("--epochs", type=int, help="override training.epochs")
+    ap.add_argument("--run-name")
+    ap.add_argument("--no-promote", action="store_true", help="never copy the adapter to models/finetuned")
     args = ap.parse_args()
     cfg = load_config()
+    if args.full:
+        cfg["training"]["max_train_samples"] = None
+    elif args.max_samples:
+        cfg["training"]["max_train_samples"] = args.max_samples
+    if args.epochs:
+        cfg["training"]["epochs"] = args.epochs
     if args.dry_run:
         print(json.dumps(dry_run(cfg), indent=2, default=str))
         return
-    resources = check(cfg)
-    if not resources["can_train"]:
-        write_status(reset=True, state="refused", mode="train", trained=False, finished_at=now(), blockers=resources["blockers"])
-        log("refused", blockers=" | ".join(resources["blockers"]))
-        print(json.dumps({"refused": True, "blockers": resources["blockers"], "alternatives": resources["alternatives"]}, indent=2))
+    res = check(cfg)
+    if not res["can_train"]:
+        write_status(reset=True, state="refused", mode="train", trained=False, finished_at=now(), blockers=res["blockers"])
+        log("refused", blockers=" | ".join(res["blockers"]))
+        print(json.dumps({"refused": True, "blockers": res["blockers"], "alternatives": res["alternatives"]}, indent=2))
         sys.exit(2)
-    prepare(use_tokenizer=True)
     try:
-        train(cfg)
+        out = train(cfg, args.run_name, promote=not args.no_promote)
     except Exception as exc:
         write_status(state="failed", trained=False, finished_at=now(), error=f"{type(exc).__name__}: {exc}")
         log("failed", error=str(exc), trace=traceback.format_exc()[-2000:])
         raise
+    print(json.dumps(out, indent=2, default=str))
 
 
 if __name__ == "__main__":

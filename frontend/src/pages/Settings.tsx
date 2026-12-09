@@ -136,9 +136,11 @@ export default function SettingsPage() {
                 ))}
               </datalist>
               <Field label="Mode de génération par défaut">
-                <Select value={form.generation_mode === "ollama" ? "ollama" : "static"} onChange={(e) => set("generation_mode", e.target.value as RuntimeSettings["generation_mode"])}>
+                <Select value={form.generation_mode} onChange={(e) => set("generation_mode", e.target.value as RuntimeSettings["generation_mode"])}>
                   <option value="static">static (analyse statique uniquement)</option>
                   <option value="ollama">ollama (modèle local)</option>
+                  <option value="local_base">local_base (Qwen2.5-Coder-0.5B d'origine)</option>
+                  <option value="finetuned">finetuned (Qwen2.5-Coder-0.5B fine-tuné CodeSearchNet)</option>
                 </Select>
               </Field>
               <Field label="Délai d'expiration (s)">

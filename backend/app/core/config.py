@@ -1,4 +1,4 @@
-"""Central configuration for DocuAgent AI (environment variables / .env)."""
+"""Central configuration for DocuMind AI (environment variables / .env)."""
 
 from __future__ import annotations
 
@@ -27,13 +27,14 @@ class Settings(BaseSettings):
 
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5-coder:7b"
-    ollama_finetuned_model: str = "docuagent-coder"
+    ollama_finetuned_model: str = "documind-coder"  # optional GGUF export of the adapter
     ollama_timeout_sec: float = 120.0
-    generation_mode: str = "static"  # static | ollama | finetuned
+    generation_mode: str = "static"  # static | ollama | local_base | finetuned
 
-    dataset_dir: Path = ROOT_DIR / "dataset"
     training_dir: Path = ROOT_DIR / "training"
+    training_config: Path = ROOT_DIR / "training" / "config.yaml"  # dataset + fine-tuning configuration
     models_dir: Path = ROOT_DIR / "models"
+    reports_dir: Path = ROOT_DIR / "reports"
 
     model_config = SettingsConfigDict(env_file=(ROOT_DIR / ".env", BACKEND_DIR / ".env"), extra="ignore")
 

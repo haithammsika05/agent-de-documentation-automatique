@@ -1,0 +1,63 @@
+# DocuMind AI - dataset + fine-tuning configuration (single source of truth).
+# Paths are relative to the repository root. Edited by hand or from the "Dataset & Entrainement" page.
+
+dataset:
+  hf_id: khemprogrammer/code-search-net-python   # the only dataset used by the project
+  revision: main
+  raw_dir: data/raw/code-search-net-python        # parquet files downloaded once (snapshot_download, resumable)
+  processed_dir: data/processed                    # train/validation/test parquet + samples written by preprocess.py
+  download_retries: 4
+  columns: [repo, path, func_name, code, docstring, summary, partition, url]
+  preprocessing:
+    max_code_chars: 3000          # larger functions are dropped (too long for the context budget)
+    max_code_lines: 120
+    min_target_words: 3
+    max_target_words: 48
+    strip_docstring_from_code: true   # the `code` column embeds the docstring: keeping it would leak the target
+
+model:
+  base: Qwen/Qwen2.5-Coder-0.5B-Instruct   # same family as the Ollama model used by the app (qwen2.5-coder:7b)
+  base_dir: models/base/Qwen2.5-Coder-0.5B-Instruct   # local copy, downloaded once, never modified
+  finetuned_dir: models/finetuned                     # promoted LoRA adapter (only after validation)
+
+prompt:
+  system: "You are DocuMind, an assistant that writes concise, accurate documentation for Python code."
+  instruction: "Describe in one sentence what the following Python code does."
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+training:
+  device: auto                 # auto | cpu | cuda
+  max_train_samples: 256       # experimental CPU subset (~13 s per example on a laptop CPU); null = full split
+  max_eval_samples: 48         # validation samples used for validation loss
+  epochs: 1
+  learning_rate: 0.0003
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 4
+  warmup_ratio: 0.05
+  weight_decay: 0.0
+  lr_scheduler: cosine
+  max_source_tokens: 192       # code tokens (truncated beyond)
+  max_target_tokens: 48        # description tokens
+  logging_steps: 1
+  eval_steps: 8
+  save_steps: 8
+  save_total_limit: 2
+  seed: 42
+  num_threads: null            # CPU threads (null = all cores)
+  checkpoints_dir: training/checkpoints
+  promote_if_better: true      # copy the adapter to models/finetuned only if its validation loss beats the base model
+
+evaluation:
+  num_test_samples: 100        # same unseen test samples for every model (fixed seed)
+  seed: 42
+  max_new_tokens: 48
+  reports_dir: reports
+
+requirements:                  # checked before any real training run
+  min_ram_gb: 8
+  min_disk_gb: 5

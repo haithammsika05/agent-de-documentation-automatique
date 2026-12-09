@@ -1,98 +1,184 @@
-"""Dataset pipeline: validation, deduplication, leakage-free split and consistency of the built dataset."""
+"""CodeSearchNet-Python dataset: download caching, cleaning, filtering, deduplication, split integrity, API."""
 
 from __future__ import annotations
 
 import json
-from collections import Counter
 from pathlib import Path
 
 import pytest
 
-from dataset.scripts.deduplicate_dataset import deduplicate
-from dataset.scripts.split_dataset import leakage, split
-from dataset.scripts.validate_dataset import validate_row
+from training.scripts import download_dataset as dl
+from training.scripts import preprocess as pp
+from training.scripts.common import load_config
 
-DATASET = Path(__file__).resolve().parents[1] / "dataset"
-
-GOOD_FN = {
-    "id": "T1", "task_type": "function_documentation", "language": "python", "framework": None,
-    "instruction": "Generate technical documentation for the given Python function.",
-    "input": "def add(a: int, b: int = 1) -> int:\n    \"\"\"Add two numbers.\"\"\"\n    return a + b\n",
-    "output": "## `add`\n\n**Signature:** `def add(a: int, b: int = 1) -> int`\n\nAdd two numbers.\n\n"
-              "### Parameters\n\n| Name | Type | Default | Description |\n|---|---|---|---|\n"
-              "| `a` | `int` | — | unknown |\n| `b` | `int` | `1` | unknown |\n\n### Returns\n\n`int` — unknown\n",
-    "difficulty": "easy", "source": "synthetic", "verified": False, "license": "MIT", "provenance": {}, "group_keys": ["g1"],
-}
+CFG = load_config()
+PCFG = CFG["dataset"]["preprocessing"]
 
 
-def read_jsonl(p: Path) -> list[dict]:
-    return [json.loads(ln) for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]
+def raw(code: str, summary: str = "Return the sum of two numbers", partition: str = "train", **kw) -> dict:
+    row = {"repo": "o/r", "path": "m.py", "func_name": "f", "code": code, "docstring": summary,
+           "summary": summary, "partition": partition, "url": f"https://x/{hash(code)}"}
+    row.update(kw)
+    return row
 
 
-def test_valid_function_example_passes():
-    assert validate_row(dict(GOOD_FN)) == []
+FN = 'def add(a, b):\n        """Return the sum of two numbers."""\n        total = a + b\n        return total'
 
 
-def test_hallucinated_parameter_is_rejected():
-    bad = dict(GOOD_FN, output=GOOD_FN["output"].replace("| `b` | `int` | `1` | unknown |", "| `b` | `int` | `1` | unknown |\n| `c` | `str` | — | unknown |"))
-    assert validate_row(bad)
+# ------------------------------------------------------------------ cleaning
+
+def test_docstring_is_removed_and_indent_normalised():
+    code, info = pp.clean_code(FN)
+    assert info["docstring_removed"] and info["ast_ok"]
+    assert '"""' not in code and "sum of two" not in code
+    assert code.splitlines()[1] == "    total = a + b"
 
 
-def test_missing_fields_rejected():
-    assert validate_row({k: v for k, v in GOOD_FN.items() if k != "output"})
+def test_python2_docstring_removed_with_regex_fallback():
+    code, info = pp.clean_code('def f(x):\n    """Print x."""\n    print "x", x')
+    assert info["docstring_removed"] and not info["ast_ok"]
+    assert "Print x" not in code
 
 
-def test_drift_example_must_be_json():
-    bad = dict(GOOD_FN, task_type="drift_detection", output="not json")
-    assert validate_row(bad)
+def test_summary_cleaning_and_fallback_to_docstring():
+    assert pp.build_target("apply the function to my values ; return a block", None) == \
+        ("Apply the function to my values; return a block.", "summary")
+    target, src = pp.build_target("", "Compute the k - nearest neighbours.\n\n:param x: input")
+    assert src == "docstring" and target == "Compute the k-nearest neighbours."
+    assert pp.build_target(None, None) == ("", "none")
 
 
-def test_deduplicate_removes_near_duplicates():
-    a = dict(GOOD_FN, id="A")
-    b = dict(GOOD_FN, id="B", input=GOOD_FN["input"].replace("add", "plus"))  # same code, renamed identifier
-    c = dict(GOOD_FN, id="C", input="class Z:\n    def run(self, items, limit):\n        return [i for i in items if i][:limit]\n")
-    kept, dups = deduplicate([a, b, c])
-    assert [r["id"] for r in kept] == ["A", "C"] and [r["id"] for r in dups] == ["B"]
+@pytest.mark.parametrize("row, reason", [
+    (raw(""), "empty_code"),
+    (raw(FN, partition="weird"), "unknown_partition"),
+    (raw(FN, summary="", docstring=""), "missing_summary_and_docstring"),
+    (raw(FN, summary="Add.", docstring="Add."), "target_too_short"),
+    (raw('def f():\n    """Only a docstring here please."""'), "empty_body"),
+    (raw(FN.replace("total = a + b", "total = a + b\n" + "        x = 1\n" * 200)), "too_large"),
+    (raw(FN, summary="Retourne la somme élégante des deux nombres très précisément"), "target_not_english"),
+    (raw("x = 1\ny = 2", summary="Assign some values to variables", docstring=""), "not_a_function"),
+])
+def test_invalid_rows_rejected(row, reason):
+    rec, why = pp.process_row(row, PCFG)
+    assert rec is None and why == reason
 
 
-def test_split_has_no_leakage():
-    rows = []
-    for i in range(60):
-        task = ["function_documentation", "api_documentation", "drift_detection"][i % 3]
-        rows.append(dict(GOOD_FN, id=f"R{i}", task_type=task, input=f"def f{i}(): pass", group_keys=[f"group{i // 3}"]))
-    splits = split(rows, seed=1)
-    assert sum(len(v) for v in splits.values()) == 60
-    assert leakage(splits)["ok"]
-    where = {r["id"]: name for name, rs in splits.items() for r in rs}
-    for g in range(20):
-        assert len({where[f"R{i}"] for i in range(g * 3, g * 3 + 3)}) == 1
+def test_valid_row_keeps_metadata():
+    rec, why = pp.process_row(raw(FN, repo="pandas-dev/pandas", url="https://github.com/a/b#L1"), PCFG)
+    assert why == "ok"
+    assert rec["repo"] == "pandas-dev/pandas" and rec["url"] == "https://github.com/a/b#L1" and rec["split"] == "train"
+    assert rec["target"] == "Return the sum of two numbers."
+    assert rec["target"] not in rec["code"]
 
 
-@pytest.mark.skipif(not (DATASET / "splits" / "train.jsonl").exists(), reason="dataset not built")
-def test_built_dataset_is_consistent():
-    splits = {s: read_jsonl(DATASET / "splits" / f"{s}.jsonl") for s in ("train", "validation", "test")}
-    validated = read_jsonl(DATASET / "processed" / "validated.jsonl")
-    ids = [r["id"] for rs in splits.values() for r in rs]
-    assert len(ids) == len(set(ids)) == len(validated)
-    assert all(r["verified"] for r in validated)
-    assert leakage(splits)["ok"]
-    stats = json.loads((DATASET / "reports" / "statistics.json").read_text(encoding="utf-8"))
-    assert stats["final_verified"] == len(validated)
-    # honesty: the report must not claim the 1 500 target unless it is really reached
-    assert stats["target_reached"] == (len(validated) >= 1500)
-    tasks = Counter(r["task_type"] for r in validated)
-    for rs in splits.values():
-        assert set(Counter(r["task_type"] for r in rs)) == set(tasks)
-    for r in validated[:50]:
-        assert validate_row({k: v for k, v in r.items() if k != "validation"}) == []
+def test_valid_partition_is_mapped_to_validation():
+    rec, _ = pp.process_row(raw(FN, partition="valid"), PCFG)
+    assert rec["split"] == "validation"
 
+
+# ------------------------------------------------------------------ dedup / split integrity
+
+def test_dedup_prefers_test_and_never_leaks_into_train():
+    t, _ = pp.process_row(raw(FN, partition="test"), PCFG)
+    tr, _ = pp.process_row(raw(FN.replace("total", "total  "), partition="train", url="u2"), PCFG)  # whitespace only
+    tr2, _ = pp.process_row(raw(FN, partition="train", url="u3"), PCFG)
+    kept, counts = pp.deduplicate({"train": [tr, tr2], "validation": [], "test": [t]})
+    assert len(kept["test"]) == 1 and kept["train"] == []
+    assert counts == {"within_split": 0, "cross_split": 2}
+
+
+def test_run_on_synthetic_rows_writes_splits_and_statistics(tmp_path):
+    rows = [raw(FN, partition="train"), raw(FN, partition="test"),
+            raw(FN.replace("add", "mul").replace("+", "*"), partition="valid", summary="Multiply two numbers together"),
+            raw(""), raw(FN.replace("add", "sub").replace("+", "-"), summary="Subtract one number from another")]
+    stats = pp.run(CFG, rows=rows, out_dir=tmp_path / "processed", stats_file=tmp_path / "stats.json")
+    assert stats["input_rows"] == 5 and stats["invalid_samples"] == 1
+    assert stats["duplicates_removed"] == 1
+    assert (stats["train_examples"], stats["validation_examples"], stats["test_examples"]) == (1, 1, 1)
+    assert stats["total_examples"] == 3
+    for s in ("train", "validation", "test"):
+        assert (tmp_path / "processed" / f"{s}.parquet").exists()
+    assert json.loads((tmp_path / "stats.json").read_text())["total_examples"] == 3
+
+
+# ------------------------------------------------------------------ download caching
+
+def _fake_dataset(folder: Path, rows: int = 3) -> None:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    (folder / "data").mkdir(parents=True)
+    table = pa.table({c: [f"{c}{i}" for i in range(rows)] for c in dl.REQUIRED_COLUMNS})
+    pq.write_table(table, folder / "data" / "train-0.parquet")
+
+
+def test_download_skips_network_when_cached(tmp_path, monkeypatch):
+    cfg = json.loads(json.dumps(CFG))
+    cfg["dataset"]["raw_dir"] = str(tmp_path / "raw")
+    calls = []
+
+    def fake_snapshot(**kw):
+        calls.append(kw)
+        _fake_dataset(Path(kw["local_dir"]))
+
+    import huggingface_hub
+
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", fake_snapshot)
+    first = dl.download(cfg, progress=False)
+    assert first["cached"] is False and first["rows"] == 3 and len(calls) == 1
+    second = dl.download(cfg, progress=False)
+    assert second["cached"] is True and len(calls) == 1  # no second download
+
+
+def test_download_retries_then_reports_network_error(tmp_path, monkeypatch):
+    cfg = json.loads(json.dumps(CFG))
+    cfg["dataset"]["raw_dir"] = str(tmp_path / "raw")
+    cfg["dataset"]["download_retries"] = 2
+    import huggingface_hub
+
+    attempts = []
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", lambda **kw: attempts.append(1) or (_ for _ in ()).throw(ConnectionError("offline")))
+    monkeypatch.setattr(dl.time, "sleep", lambda s: None)
+    with pytest.raises(dl.DownloadError, match="after 2 attempts"):
+        dl.download(cfg, progress=False)
+    assert len(attempts) == 2
+
+
+def test_validation_detects_missing_columns(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    pq.write_table(pa.table({"code": ["x"]}), tmp_path / "a.parquet")
+    rep = dl.validate_files(tmp_path)
+    assert not rep["valid"] and "missing columns" in rep["problems"][0]
+
+
+# ------------------------------------------------------------------ built dataset (when present)
+
+PROCESSED = Path(__file__).resolve().parents[1] / CFG["dataset"]["processed_dir"]
+
+
+@pytest.mark.skipif(not (PROCESSED / "test.parquet").exists(), reason="dataset not preprocessed")
+def test_built_splits_have_no_overlap():
+    import pyarrow.parquet as pq
+
+    keys = {}
+    for s in ("train", "validation", "test"):
+        t = pq.read_table(PROCESSED / f"{s}.parquet", columns=["id", "code", "target"]).to_pylist()
+        assert t and all(r["code"].strip() and r["target"].strip() for r in t)
+        keys[s] = {pp.code_key(r["code"]) for r in t}
+    assert not keys["test"] & keys["train"] and not keys["validation"] & keys["train"]
+    assert not keys["test"] & keys["validation"]
+
+
+# ------------------------------------------------------------------ API
 
 def test_dataset_api(client):
-    stats = client.get("/api/dataset/stats")
-    assert stats.status_code == 200
-    page = client.get("/api/dataset/examples", params={"stage": "verified", "page_size": 5}).json()
-    assert "items" in page or isinstance(page, dict)
-    assert client.get("/api/dataset/examples", params={"stage": "nope"}).status_code == 400
-    assert client.get("/api/dataset/examples/DOES-NOT-EXIST").status_code == 404
-    assert client.post("/api/dataset/import", files={"file": ("x.txt", b"{}", "text/plain")}).status_code == 400
-    assert client.get("/api/dataset/export", params={"split": "bogus"}).status_code == 400
+    st = client.get("/api/dataset/status").json()
+    assert st["name"] == "khemprogrammer/code-search-net-python"
+    assert client.get("/api/dataset/stats").status_code == 200
+    assert client.get("/api/dataset/examples", params={"split": "nope"}).status_code == 400
+    assert client.post("/api/dataset/jobs", json={"step": "bogus"}).status_code == 422
+    if st["processed"]:
+        page = client.get("/api/dataset/examples", params={"split": "test", "page_size": 3}).json()
+        assert len(page["items"]) == 3 and {"code", "target", "url", "repo"} <= set(page["items"][0])

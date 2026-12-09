@@ -1,4 +1,4 @@
-"""Fine-tuning: configuration, hardware check, dry-run / training process, logs and checkpoints."""
+"""Fine-tuning: configuration, resource check, training process, progress, loss history, checkpoints, models."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def resources():
 @router.post("/start")
 def start(body: TrainingStartRequest):
     try:
-        return ts.job.start(body.dry_run)
+        return ts.job.start(body.dry_run, body.max_samples, body.full, body.epochs)
     except RuntimeError as exc:
         raise HTTPException(409, str(exc)) from exc
 
@@ -45,7 +45,12 @@ def stop():
 
 @router.get("/status")
 def status():
-    return {**ts.status(), "output": ts.job.output[-60:], "prepare_report": ts.prepare_report()}
+    return {**ts.status(), "output": ts.job.output[-60:]}
+
+
+@router.get("/loss")
+def loss():
+    return ts.loss_history()
 
 
 @router.get("/logs")
@@ -56,3 +61,8 @@ def logs(tail: int = 200):
 @router.get("/checkpoints")
 def checkpoints():
     return ts.checkpoints()
+
+
+@router.get("/models")
+def models():
+    return ts.models_status()

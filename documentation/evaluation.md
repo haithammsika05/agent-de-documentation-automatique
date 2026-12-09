@@ -1,18 +1,42 @@
-# Evaluation
+# Evaluation: original vs fine-tuned model
 
 ```powershell
-.\.venv\Scripts\python -m training.scripts.evaluate --modes static ollama_base finetuned
+.\.venv\Scripts\python -m training.scripts.evaluate --num-samples 100
 ```
-The command can also be run from the **AI Evaluation** page. Results are written to `dataset/evaluation/` (`latest.json`, `results_*.json`, `predictions_*.jsonl`, `final_report.md`, `human_evaluation.csv`).
+Optional, adds the Ollama model used by the app (slow on CPU):
+```powershell
+.\.venv\Scripts\python -m training.scripts.evaluate --num-samples 20 --ollama-model qwen2.5-coder:7b
+```
+It can also be started from the **Dataset & Entraînement** page.
 
+## Protocol
+- **Data**: a random sample (seed 42) of the CodeSearchNet **test** partition, which is never used for training or
+  model selection (deduplicated against train/validation, see [dataset.md](dataset.md)).
+- **Same samples for every model**, same prompt, same greedy decoding (`max_new_tokens` 48, repetition penalty 1.1),
+  same post-processing (first sentence of the first line).
+- **Original model** = `Qwen2.5-Coder-0.5B-Instruct` with the LoRA adapter *disabled*; **fine-tuned model** = the
+  same weights with the promoted adapter (`models/finetuned`). The comparison isolates the effect of fine-tuning.
+- If no adapter has been promoted, `finetuned` is reported as `not_available`; if a model fails (e.g. Ollama not
+  running) it is reported as `failed` with the error. No number is ever filled in by hand.
+
+## Metrics
 | Metric | Meaning |
 |---|---|
-| Parameter / exception / endpoint P, R, F1 | Facts in the output compared with the code facts. These measure technical correctness. |
-| Exact match (drift JSON) | Detected issues compared with the expected issues |
-| ROUGE-L | Text similarity to the reference. It is **not** proof of correctness. |
-| Hallucination rate | Share of symbols named in headings that do not exist in the code |
-| Human ratings | Ratings entered in the UI, stored in `human_ratings.jsonl` |
+| ROUGE-L F1 | Longest-common-subsequence overlap with the reference sentence (`rouge-score`, stemming) |
+| BLEU-4 | Smoothed sentence BLEU averaged over samples (`nltk`, method 4) and corpus BLEU |
+| Exact match | Prediction equals the reference after lower-casing and removing punctuation |
+| Validation loss | Cross-entropy on the description tokens of the validation subset (local models only) |
+| Empty rate, mean words | Generation quality checks (empty answers, verbosity) |
+| Inference time | Mean seconds per sample on the evaluation device |
 
-A mode whose model is not available (no Ollama, or no fine-tuned model) is reported as `not_run` with the reason; it never gets fake scores. The `static` mode is a reference baseline built from the same analyzer the validator uses, so its fact scores of 1.0 are expected and do not show that it beats an LLM.
+ROUGE-L and BLEU measure similarity to the original author's first docstring sentence, not factual correctness.
+Per-sample predictions are kept so a human can judge generation quality.
 
-Fine-tuning has **not** been run on this machine (no CUDA GPU), so no `finetuned` results exist yet.
+## Outputs (`reports/`)
+- `evaluation_results.csv` — one row per model with every metric.
+- `evaluation_predictions.csv` — per sample: id, repo, function, URL, reference, each model's prediction, ROUGE-L, time.
+- `evaluation_summary.json`, `evaluation_report.md` — the same with the run context (samples, seed, device, model card).
+- `training_loss.csv`, `training_summary.json` — loss curve and summary of the last training run.
+
+## Results
+See [Results of the current run](#results-of-the-current-run) below (copied from `reports/evaluation_results.csv`).
