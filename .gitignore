@@ -38,6 +38,14 @@ training/outputs/
 backend/data/
 training/checkpoints/
 training/logs/
+
+# Dataset CodeSearchNet-Python et modeles (telecharges / generes localement, trop volumineux pour git)
+data/raw/
+data/processed/
+models/base/
+models/finetuned/
+models/finetuned_previous/
+models/merged/
 node_modules/
 frontend/dist/
 

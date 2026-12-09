@@ -14,12 +14,14 @@ from app.database.session import get_db
 from app.generators.markdown import render_function_doc
 from app.schemas.api import LLMSelectRequest, LLMTestRequest
 from app.services.history import log_event, runtime_settings, update_runtime_settings
-from app.services.llm_documenter import SYSTEM_PROMPT, LLMDocumenter
+from app.services.llm_documenter import SYSTEM_PROMPT, LLMDocumenter, LocalDocumenter
+from app.services.local_model_service import availability as local_availability
 from app.services.ollama_service import OllamaError, OllamaService
 from app.services.training_service import modelfile
 
 router = APIRouter(prefix="/api/llm", tags=["llm"])
 EXT = {"python": "py", "javascript": "js", "typescript": "ts", "java": "java"}
+LOCAL_MODELS = {"local:base", "local:finetuned"}  # Qwen2.5-Coder-0.5B original / fine-tuned on CodeSearchNet
 
 
 def service(db: Session) -> OllamaService:
@@ -41,7 +43,8 @@ def status(db: Session = Depends(get_db)):
     has = lambda n: n in names or f"{n}:latest" in names  # noqa: E731
     return {**st, "selected_model": rt["ollama_model"], "finetuned_model": rt["ollama_finetuned_model"],
             "generation_mode": rt["generation_mode"], "model_count": len(models),
-            "selected_model_installed": has(rt["ollama_model"]), "finetuned_model_installed": has(rt["ollama_finetuned_model"])}
+            "selected_model_installed": has(rt["ollama_model"]), "finetuned_model_installed": has(rt["ollama_finetuned_model"]),
+            "local_models": local_availability()}
 
 
 @router.get("/models")
@@ -67,6 +70,9 @@ def test(body: LLMTestRequest, db: Session = Depends(get_db)):
     svc = service(db)
     started = time.perf_counter()
     try:
+        local = body.model in LOCAL_MODELS
+        if body.task == "free" and local:
+            raise HTTPException(400, "Local models only support the 'function' task (code -> description).")
         if body.task == "free":
             prompt = (body.prompt or "Document this code.") + f"\n\n```{body.language}\n{body.code}\n```"
             res = svc.generate(body.model, prompt, system=SYSTEM_PROMPT, temperature=body.temperature)
@@ -82,7 +88,8 @@ def test(body: LLMTestRequest, db: Session = Depends(get_db)):
         if not fns:
             raise HTTPException(400, "No function or method found in the code.")
         fn = fns[0]
-        desc = LLMDocumenter(body.model, svc).describe_function(fn, body.language, body.code)
+        documenter = LocalDocumenter(finetuned=body.model == "local:finetuned") if local else LLMDocumenter(body.model, svc)
+        desc = documenter.describe_function(fn, body.language, body.code)
         db.add(LLMRun(model=body.model, task="playground_function", prompt_chars=len(body.code), duration_ms=desc.duration_ms,
                       success=0 if desc.error else 1, error=desc.error))
         db.commit()

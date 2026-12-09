@@ -55,7 +55,7 @@ function DocsView({ projectId }: { projectId: string }) {
   const toast = useToast();
   const settings = useApi<{ runtime: RuntimeSettings }>("/api/settings");
   const docs = useApi<DocMeta[]>(`/api/projects/${projectId}/docs`);
-  const [mode, setMode] = useState<"static" | "ollama">("static");
+  const [mode, setMode] = useState<RuntimeSettings["generation_mode"]>("static");
   const [model, setModel] = useState("");
   const [maxItems, setMaxItems] = useState(25);
   const [busy, setBusy] = useState<string | null>(null);
@@ -66,7 +66,7 @@ function DocsView({ projectId }: { projectId: string }) {
 
   useEffect(() => {
     if (settings.data) {
-      setMode(settings.data.runtime.generation_mode === "ollama" ? "ollama" : "static");
+      setMode(settings.data.runtime.generation_mode);
       setMaxItems(settings.data.runtime.max_llm_items);
     }
   }, [settings.data]);
@@ -119,6 +119,8 @@ function DocsView({ projectId }: { projectId: string }) {
               <Select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
                 <option value="static">Statique uniquement (sans LLM)</option>
                 <option value="ollama">Ollama (modèle local)</option>
+                <option value="local_base">Qwen2.5-Coder-0.5B d'origine (local)</option>
+                <option value="finetuned">Qwen2.5-Coder-0.5B fine-tuné (CodeSearchNet)</option>
               </Select>
             </Field>
             <Field label="Modèle personnalisé" hint={mode === "static" ? "Inactif en mode statique" : "Vide = modèle des Paramètres"}>

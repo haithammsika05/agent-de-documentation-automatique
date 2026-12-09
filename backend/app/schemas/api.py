@@ -26,7 +26,7 @@ class ProjectOut(BaseModel):
 
 
 class GenerateRequest(BaseModel):
-    mode: Literal["static", "ollama", "finetuned"] | None = None
+    mode: Literal["static", "ollama", "local_base", "finetuned"] | None = None
     model: str | None = None
     max_llm_items: int | None = Field(default=None, ge=0, le=500)
 
@@ -52,7 +52,7 @@ class DocumentOut(BaseModel):
 class LLMSelectRequest(BaseModel):
     ollama_model: str | None = None
     ollama_finetuned_model: str | None = None
-    generation_mode: Literal["static", "ollama", "finetuned"] | None = None
+    generation_mode: Literal["static", "ollama", "local_base", "finetuned"] | None = None
     ollama_base_url: str | None = None
 
 
@@ -69,29 +69,24 @@ class SettingsUpdate(BaseModel):
     ollama_base_url: str | None = None
     ollama_model: str | None = None
     ollama_finetuned_model: str | None = None
-    generation_mode: Literal["static", "ollama", "finetuned"] | None = None
+    generation_mode: Literal["static", "ollama", "local_base", "finetuned"] | None = None
     ollama_timeout_sec: float | None = Field(default=None, gt=0, le=3600)
     max_llm_items: int | None = Field(default=None, ge=0, le=500)
 
 
-class PipelineRequest(BaseModel):
-    skip_generate: bool = False
+class DatasetJobRequest(BaseModel):
+    step: Literal["download", "preprocess", "all"] = "all"
+    force: bool = False
 
 
 class TrainingStartRequest(BaseModel):
     dry_run: bool = True
+    max_samples: int | None = Field(default=None, ge=8, le=1_000_000)
+    full: bool = False
+    epochs: int | None = Field(default=None, ge=1, le=20)
 
 
 class EvaluationRequest(BaseModel):
-    modes: list[Literal["static", "ollama_base", "finetuned"]] = ["static", "ollama_base", "finetuned"]
-    limit: int | None = Field(default=None, ge=1, le=10000)
-
-
-class HumanRating(BaseModel):
-    id: str
-    mode: str
-    accuracy: int = Field(ge=1, le=5)
-    completeness: int = Field(ge=1, le=5)
-    clarity: int = Field(ge=1, le=5)
-    no_hallucination: int = Field(ge=1, le=5)
-    comment: str | None = None
+    num_samples: int | None = Field(default=None, ge=1, le=20000)
+    ollama_model: str | None = None
+    skip_loss: bool = False

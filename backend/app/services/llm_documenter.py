@@ -119,3 +119,73 @@ class LLMDocumenter:
         except OllamaError as exc:
             out.error = str(exc)
         return out
+
+
+class LocalDocumenter:
+    """Documentation component backed by the local Qwen2.5-Coder-0.5B model, original or fine-tuned on
+    CodeSearchNet-Python.
+
+    The model was trained on *function -> one-sentence description* pairs, so it only writes descriptions of
+    Python code it is shown (functions, methods, classes, modules, endpoint handlers).  Every technical fact
+    (signatures, parameters, types, endpoints) still comes from static analysis, and the README / project
+    description is composed from the module descriptions it produced - fine-tuning on function-level data does
+    not teach repository-level README writing.
+    """
+
+    def __init__(self, finetuned: bool) -> None:
+        self.finetuned = finetuned
+        self.model = "local:finetuned" if finetuned else "local:base"
+        self.module_summaries: list[tuple[str, str]] = []
+
+    def _describe(self, code: str, instruction: str | None = None) -> LLMDescriptions:
+        import textwrap
+
+        from app.services.local_model_service import get_summarizer
+        from training.scripts.preprocess import clean_code
+
+        out = LLMDescriptions()
+        try:
+            summarizer, use_adapter = get_summarizer(self.finetuned)
+            prepared, _ = clean_code(textwrap.dedent(code))  # same input format as training (docstring removed)
+            text, sec = summarizer.generate(prepared or code, use_adapter=use_adapter, instruction=instruction)
+            out.duration_ms = round(sec * 1000, 1)
+            out.summary = _clean(text)
+        except Exception as exc:  # model missing, out of memory ... -> static fallback
+            out.error = f"{type(exc).__name__}: {exc}"
+        return out
+
+    def describe_function(self, fn: dict, language: str, code: str) -> LLMDescriptions:
+        if language != "python" or not code.strip():
+            return LLMDescriptions()
+        return self._describe(code)
+
+    def describe_class(self, cls: dict, language: str, code: str) -> LLMDescriptions:
+        if language != "python" or not code.strip():
+            return LLMDescriptions()
+        out = self._describe(code, "Describe in one sentence the responsibility of the following Python class.")
+        if out.error:
+            return out
+        lines = code.splitlines()
+        for meth in cls.get("methods", [])[:6]:
+            a, b = meth.get("start_line", 0) - cls.get("start_line", 0), meth.get("end_line", 0) - cls.get("start_line", 0)
+            if a <= 0 or b >= len(lines):
+                continue
+            d = self._describe("\n".join(lines[a:b + 1]))
+            out.duration_ms += d.duration_ms
+            if d.summary:
+                out.method_summaries[meth["name"]] = d.summary
+        return out
+
+    def describe_text(self, kind: str, facts: dict, code: str = "") -> LLMDescriptions:
+        if kind == "software project":
+            if not self.module_summaries:
+                return LLMDescriptions()
+            parts = [f"`{path}`: {summary}" for path, summary in self.module_summaries[:6]]
+            return LLMDescriptions(summary=_clean("Main modules - " + " ".join(parts)))
+        path = str(facts.get("path") or facts.get("handler") or "")
+        if not code.strip() or (path and not path.endswith(".py") and kind == "module"):
+            return LLMDescriptions()
+        out = self._describe(code, f"Describe in one sentence what the following Python {kind} does.")
+        if kind == "module" and out.summary:
+            self.module_summaries.append((path, out.summary))
+        return out

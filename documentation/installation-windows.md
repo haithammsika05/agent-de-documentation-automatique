@@ -38,19 +38,20 @@ docker compose up --build
 ```
 The frontend is then at http://localhost:8080. To start Ollama in a container too, run `docker compose --profile ollama up --build`, then `docker compose exec ollama ollama pull qwen2.5-coder:7b`.
 
-## 6. Fine-tuning (optional, needs an NVIDIA GPU)
+## 6. Dataset and fine-tuning (CPU works, a GPU is much faster)
 ```powershell
-.\.venv\Scripts\pip install -r training\requirements-training.txt
+.\.venv\Scripts\pip install -r trainingequirements-training.txt
 ```
 ```powershell
-.\.venv\Scripts\python -m training.scripts.check_resources
+.\.venv\Scripts\python -m training.scripts.download_dataset
 ```
-The training script refuses to start when the resource check fails. `python -m training.scripts.train --dry-run` validates the data and the configuration on any machine.
-
-## Troubleshooting
-| Symptom | Fix |
-|---|---|
-| `Ollama offline` badge | Run `ollama serve` and check `OLLAMA_BASE_URL` |
-| `Model ... not installed` | `ollama pull <model>` |
-| Upload refused | Only `.zip` files are accepted, up to `MAX_UPLOAD_MB`; paths with `..`, absolute paths and symlinks are rejected |
-| Port already in use | Change `--port` in `scripts\start-backend.ps1` and the proxy target in `frontend/vite.config.ts` |
+```powershell
+.\.venv\Scripts\python -m training.scripts.preprocess
+```
+```powershell
+.\.venv\Scripts\python -m training.scripts.train
+```
+```powershell
+.\.venv\Scripts\python -m training.scripts.evaluate
+```
+The dataset (about 600 MB) and the base model (about 1 GB) are downloaded once. See [dataset.md](dataset.md), [training.md](training.md) and [evaluation.md](evaluation.md). The same steps can be started from the **Dataset & Entraînement** page.

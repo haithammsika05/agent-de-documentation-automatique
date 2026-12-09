@@ -250,7 +250,7 @@ export interface RuntimeSettings {
   ollama_base_url: string;
   ollama_model: string;
   ollama_finetuned_model: string;
-  generation_mode: "static" | "ollama" | "finetuned";
+  generation_mode: "static" | "ollama" | "local_base" | "finetuned";
   ollama_timeout_sec: number;
   max_llm_items: number;
 }
@@ -277,4 +277,88 @@ export interface LlmStatus {
   model_count: number;
   selected_model_installed: boolean;
   finetuned_model_installed: boolean;
+}
+
+export interface DatasetStatistics {
+  total_examples: number;
+  train_examples: number;
+  validation_examples: number;
+  test_examples: number;
+  invalid_samples: number;
+  invalid_by_reason: Record<string, number>;
+  duplicates_removed: number;
+  processed_size_bytes: number;
+}
+
+export interface DatasetStatus {
+  name: string;
+  url: string;
+  downloaded: boolean;
+  raw_rows: number | null;
+  raw_size_bytes: number | null;
+  downloaded_at: string | null;
+  processed: boolean;
+  counts: { train: number; validation: number; test: number } | null;
+  processed_at: string | null;
+  statistics: DatasetStatistics | null;
+  job: { running: boolean; step?: string; log?: string[]; returncode?: number | null };
+}
+
+export interface TrainingStatus {
+  state: string;
+  process_running: boolean;
+  device?: string;
+  run_id?: string;
+  step?: number;
+  max_steps?: number;
+  epoch?: number;
+  progress?: number;
+  train_loss?: number;
+  eval_loss?: number;
+  base_eval_loss?: number;
+  max_train_samples?: number | null;
+  planned?: { train_examples: number; full_training: boolean; optimizer_steps: number };
+  blockers?: string[];
+  error?: string;
+  promoted?: boolean;
+  output?: string[];
+}
+
+export interface LossPoint {
+  step: number;
+  epoch: number;
+  train_loss: number | null;
+  eval_loss: number | null;
+}
+
+export interface ModelCard {
+  run_id: string;
+  train_examples: number;
+  epochs: number;
+  full_training: boolean;
+  base_eval_loss: number;
+  finetuned_eval_loss: number;
+}
+
+export interface ModelsStatus {
+  base: { name: string; path: string; available: boolean };
+  finetuned: { path: string; available: boolean; model_card: ModelCard | null };
+}
+
+export interface EvaluationResult {
+  status: string;
+  n?: number;
+  rouge_l_f1?: number;
+  bleu4_sentence_avg?: number;
+  bleu4_corpus?: number;
+  exact_match?: number;
+  validation_loss?: number;
+  mean_inference_sec?: number;
+  reason?: string;
+}
+
+export interface EvaluationSummary {
+  created_at: string;
+  num_samples: number;
+  results: Record<string, EvaluationResult>;
 }

@@ -1,4 +1,4 @@
-"""Check the hardware and software required before any fine-tuning run.
+"""Check the hardware and software required before any fine-tuning run (CPU or CUDA).
 
 Prints a JSON report and exits 0 when training is possible, 1 otherwise.  Training is never started by this
 script; train.py calls it and refuses to run when the requirements are not met.
@@ -17,7 +17,8 @@ import sys
 
 from training.scripts.common import ROOT, load_config
 
-PACKAGES = ["torch", "transformers", "peft", "trl", "datasets", "accelerate", "bitsandbytes", "unsloth"]
+PACKAGES = ["torch", "transformers", "peft", "datasets", "accelerate", "pyarrow"]
+REQUIRED = ("torch", "transformers", "peft", "accelerate", "pyarrow")
 
 
 def total_ram_gb() -> float | None:
@@ -66,39 +67,35 @@ def gpu_info() -> dict:
 
 
 def check(config: dict | None = None) -> dict:
+    """CPU training is allowed (small subsets); a CUDA GPU is used automatically when present."""
     cfg = config or load_config()
     req = cfg.get("requirements", {})
     gpu = gpu_info()
     ram = total_ram_gb()
     disk = round(shutil.disk_usage(ROOT).free / 1024**3, 1)
     packages = {p: importlib.util.find_spec(p) is not None for p in PACKAGES}
-    vram = max((d["vram_gb"] for d in gpu["devices"]), default=0.0)
-    blockers = []
-    if not gpu["cuda_available"]:
-        blockers.append("No CUDA GPU available: LoRA/QLoRA fine-tuning of Qwen2.5-Coder is not feasible on this machine "
-                        "(CPU training of a 1.5B+ model would take days).")
-    elif vram < req.get("min_vram_gb", 6):
-        blockers.append(f"GPU has {vram} GB VRAM, {req.get('min_vram_gb')} GB required by the configuration.")
-    if ram is not None and ram < req.get("min_ram_gb", 12):
+    blockers, warnings = [], []
+    missing = [p for p in REQUIRED if not packages[p]]
+    if missing:
+        blockers.append("Missing Python packages: " + ", ".join(missing) + " (pip install -r training/requirements-training.txt).")
+    if ram is not None and ram < req.get("min_ram_gb", 8):
         blockers.append(f"{ram} GB RAM, {req.get('min_ram_gb')} GB required.")
-    if disk < req.get("min_disk_gb", 20):
+    if disk < req.get("min_disk_gb", 5):
         blockers.append(f"{disk} GB free disk space, {req.get('min_disk_gb')} GB required.")
-    backend = cfg.get("backend", "auto")
-    if backend == "unsloth" and not packages["unsloth"]:
-        blockers.append("Backend 'unsloth' selected but the package is not installed.")
-    if backend in {"auto", "peft"} and not packages["unsloth"]:
-        missing = [p for p in ("torch", "transformers", "peft", "trl", "datasets") if not packages[p]]
-        if missing:
-            blockers.append("Missing Python packages: " + ", ".join(missing) + " (pip install -r training/requirements-training.txt).")
-    if cfg.get("method") == "qlora" and gpu["cuda_available"] and not packages["bitsandbytes"] and not packages["unsloth"]:
-        blockers.append("QLoRA needs bitsandbytes (or unsloth).")
+    processed = ROOT / cfg["dataset"]["processed_dir"] / "train.parquet"
+    if not processed.exists():
+        blockers.append("Processed dataset not found: run download_dataset then preprocess first.")
+    device = "cuda" if gpu["cuda_available"] and cfg.get("training", {}).get("device", "auto") in ("auto", "cuda") else "cpu"
+    if device == "cpu":
+        warnings.append("No CUDA GPU: training runs on CPU (float32). Keep max_train_samples small "
+                        "(a few hundred examples, about 1 hour on a laptop CPU); use a GPU for full training.")
     return {"platform": platform.platform(), "python": sys.version.split()[0], "cpu_count": os.cpu_count(),
-            "ram_gb": ram, "disk_free_gb": disk, "gpu": gpu, "packages": packages, "requirements": req,
-            "base_model": cfg.get("base_model"), "can_train": not blockers, "blockers": blockers,
+            "ram_gb": ram, "disk_free_gb": disk, "gpu": gpu, "device": device, "packages": packages, "requirements": req,
+            "base_model": cfg["model"]["base"], "can_train": not blockers, "blockers": blockers, "warnings": warnings,
             "alternatives": [] if not blockers else [
-                "Run the same scripts on a machine or cloud notebook with an NVIDIA GPU (Colab/Kaggle T4 16 GB is enough for 1.5B-7B QLoRA).",
-                "Keep using the base model through Ollama (generation mode 'ollama') — no training required.",
-                "Use 'python -m training.scripts.train --dry-run' to validate data and configuration here.",
+                "Install the missing packages / free disk space, then retry.",
+                "Run the same scripts on a machine or notebook with an NVIDIA GPU for full training.",
+                "Use 'python -m training.scripts.train --dry-run' to validate data and configuration.",
             ]}
 
 

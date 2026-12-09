@@ -1,7 +1,8 @@
 """DocumentationGenerator: produces every documentation artefact for an analysed project.
 
-Modes: ``static`` (analysis only), ``ollama`` (base model writes descriptions), ``finetuned``
-(specialised model registered in Ollama). Results are *proposals*: they are stored in the DB and
+Modes: ``static`` (analysis only), ``ollama`` (model served by Ollama writes descriptions), ``local_base``
+(local Qwen2.5-Coder-0.5B, original weights), ``finetuned`` (the same model + the LoRA adapter fine-tuned on
+CodeSearchNet-Python; falls back to a fine-tuned model registered in Ollama when no local adapter exists). Results are *proposals*: they are stored in the DB and
 in ``data/outputs/<project>``; they are written into the project only through ``apply_documents``
 after validation, with a backup of the previous files.
 """
@@ -33,7 +34,8 @@ from app.generators.markdown import (
 from app.generators.openapi import build_openapi, to_json, to_yaml, validate_openapi
 from app.generators.readme import generate_readme, merge_readme, unified_diff
 from app.services.history import log_event, runtime_settings
-from app.services.llm_documenter import LLMDocumenter, code_excerpt
+from app.services.llm_documenter import LLMDocumenter, LocalDocumenter, code_excerpt
+from app.services.local_model_service import availability as local_availability
 from app.services.ollama_service import OllamaError, OllamaService
 from app.services.project_service import get_project, latest_analysis
 
@@ -64,18 +66,27 @@ def generate_documents(db: Session, project_id: str, mode: str | None = None, mo
     a = analysis_row.result
     rt = runtime_settings(db)
     mode = mode or rt["generation_mode"]
-    if mode not in {"static", "ollama", "finetuned"}:
+    if mode not in {"static", "ollama", "local_base", "finetuned"}:
         raise ValueError(f"Unknown generation mode: {mode}")
     model_name = None
-    documenter: LLMDocumenter | None = None
+    documenter: LLMDocumenter | LocalDocumenter | None = None
     warnings: list[str] = []
-    if mode != "static":
+    local = local_availability()
+    if mode == "local_base" or (mode == "finetuned" and local["finetuned"] and not model):
+        # local Qwen2.5-Coder-0.5B: original weights, or + the LoRA adapter fine-tuned on CodeSearchNet-Python
+        if not local["base"]:
+            raise ValueError("The local base model is not downloaded (models/base).")
+        documenter = LocalDocumenter(finetuned=mode == "finetuned")
+        model_name = documenter.model
+    elif mode != "static":
+        # Ollama: the configured model, or a fine-tuned model exported to GGUF and registered in Ollama
         model_name = model or (rt["ollama_finetuned_model"] if mode == "finetuned" else rt["ollama_model"])
         svc = OllamaService(rt["ollama_base_url"], rt["ollama_timeout_sec"])
         try:
             if not svc.has_model(model_name):
                 raise OllamaError(f"Model '{model_name}' is not installed in Ollama"
-                                  + (" (no fine-tuned model has been registered yet)." if mode == "finetuned" else "."))
+                                  + (" and no validated adapter exists in models/finetuned (train a model first)."
+                                     if mode == "finetuned" else "."))
         except OllamaError as exc:
             raise ValueError(str(exc)) from exc
         documenter = LLMDocumenter(model_name, svc)

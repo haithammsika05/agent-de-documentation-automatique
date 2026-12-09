@@ -15,7 +15,9 @@ services:
       CORS_ORIGINS: http://localhost:8080
     volumes:
       - backend-data:/app/backend/data
-      - ./dataset:/app/dataset
+      - ./data:/app/data        # CodeSearchNet-Python (raw + processed)
+      - ./models:/app/models    # base model + fine-tuned adapter
+      - ./reports:/app/reports  # dataset statistics, training and evaluation reports
     ports:
       - "8000:8000"
 

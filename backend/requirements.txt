@@ -14,3 +14,5 @@ tree-sitter-typescript>=0.23
 tree-sitter-java>=0.23
 rouge-score>=0.1.2
 pytest>=8.0
+# Local models (original / fine-tuned Qwen2.5-Coder-0.5B) and the dataset pages: see training/requirements-training.txt
+pyarrow>=15

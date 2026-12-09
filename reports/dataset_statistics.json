@@ -1,0 +1,101 @@
+{
+  "dataset": "khemprogrammer/code-search-net-python",
+  "created_at": "2026-12-08T11:14:20+00:00",
+  "raw_rows": 455243,
+  "raw_size_bytes": 598837908,
+  "raw_files": 4,
+  "raw_downloaded_at": "2026-12-08T11:03:18+00:00",
+  "input_rows": 455243,
+  "raw_partitions": {
+    "train": 410175,
+    "test": 22091,
+    "valid": 22977
+  },
+  "invalid_samples": 17530,
+  "invalid_by_reason": {
+    "too_large": 12906,
+    "target_too_short": 3071,
+    "docstring_not_removable": 528,
+    "target_not_english": 487,
+    "target_too_long": 328,
+    "empty_body": 206,
+    "corrupted_code": 4
+  },
+  "valid_before_dedup": 437713,
+  "duplicates_removed": 2,
+  "duplicates_within_split": 2,
+  "duplicates_cross_split_removed_from_lower_priority_split": 0,
+  "total_examples": 437711,
+  "train_examples": 394428,
+  "validation_examples": 21993,
+  "test_examples": 21290,
+  "splits": {
+    "train": {
+      "examples": 394428,
+      "repositories": 12142,
+      "target_from_summary": 394428,
+      "target_from_docstring": 0,
+      "code_chars": {
+        "min": 50,
+        "median": 379,
+        "mean": 573.9,
+        "max": 3000
+      },
+      "target_words": {
+        "min": 3,
+        "median": 9,
+        "mean": 9.4,
+        "max": 48
+      },
+      "file_size_bytes": 112178921
+    },
+    "validation": {
+      "examples": 21993,
+      "repositories": 677,
+      "target_from_summary": 21993,
+      "target_from_docstring": 0,
+      "code_chars": {
+        "min": 57,
+        "median": 366,
+        "mean": 567.2,
+        "max": 2996
+      },
+      "target_words": {
+        "min": 3,
+        "median": 9,
+        "mean": 9.6,
+        "max": 47
+      },
+      "file_size_bytes": 6507887
+    },
+    "test": {
+      "examples": 21290,
+      "repositories": 673,
+      "target_from_summary": 21290,
+      "target_from_docstring": 0,
+      "code_chars": {
+        "min": 65,
+        "median": 386,
+        "mean": 586.0,
+        "max": 2999
+      },
+      "target_words": {
+        "min": 3,
+        "median": 9,
+        "mean": 9.4,
+        "max": 48
+      },
+      "file_size_bytes": 6400354
+    }
+  },
+  "docstrings_removed_from_code": 437711,
+  "python3_parseable": 433774,
+  "processed_size_bytes": 125087162,
+  "preprocessing": {
+    "max_code_chars": 3000,
+    "max_code_lines": 120,
+    "min_target_words": 3,
+    "max_target_words": 48,
+    "strip_docstring_from_code": true
+  }
+}
