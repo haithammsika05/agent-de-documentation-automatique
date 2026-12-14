@@ -153,6 +153,56 @@ def test_validation_detects_missing_columns(tmp_path):
     assert not rep["valid"] and "missing columns" in rep["problems"][0]
 
 
+def test_validation_rejects_header_only_parquet(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    empty_table = pa.table({c: pa.array([], type=pa.string()) for c in dl.REQUIRED_COLUMNS})
+    pq.write_table(empty_table, tmp_path / "empty.parquet")
+    rep = dl.validate_files(tmp_path)
+    assert not rep["valid"] and "headers only" in rep["problems"][0]
+
+
+def test_preprocess_refuses_to_write_empty_dataset(tmp_path):
+    with pytest.raises(RuntimeError, match="headers only|rejected"):
+        pp.run(CFG, rows=[raw("")], out_dir=tmp_path / "proc", stats_file=tmp_path / "stats.json")
+    assert not (tmp_path / "proc" / "train.parquet").exists()
+
+
+def test_processed_rows_expose_summary_and_load_split(tmp_path):
+    import pyarrow.parquet as pq
+
+    rows = [
+        raw(FN, partition="train"),
+        raw(FN.replace("add", "mul").replace("+", "*"), partition="valid", summary="Multiply two numbers together"),
+        raw(FN.replace("add", "sub").replace("+", "-"), partition="test", summary="Subtract one number from another"),
+    ]
+    out_dir = tmp_path / "processed"
+    pp.run(CFG, rows=rows, out_dir=out_dir, stats_file=tmp_path / "stats.json")
+    t = pq.read_table(out_dir / "train.parquet")
+    assert "summary" in t.schema.names and "code" in t.schema.names
+    cfg = json.loads(json.dumps(CFG))
+    cfg["dataset"]["processed_dir"] = str(out_dir)
+    loaded = pp.load_split(cfg, "train", limit=1)
+    assert len(loaded) == 1 and loaded[0]["summary"] == "Return the sum of two numbers."
+
+
+def test_training_guard_rejects_header_only_dataset(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from training.scripts.diagnose_dataset import verify_training_dataset
+
+    proc = tmp_path / "processed"
+    proc.mkdir()
+    for s in ("train", "validation", "test"):
+        pq.write_table(pa.table({"id": pa.array([], type=pa.string()), "code": pa.array([], type=pa.string()),
+                                 "summary": pa.array([], type=pa.string())}), proc / f"{s}.parquet")
+    cfg = json.loads(json.dumps(CFG))
+    cfg["dataset"]["processed_dir"] = str(proc)
+    with pytest.raises(ValueError, match="0 rows"):
+        verify_training_dataset(cfg)
+
+
 # ------------------------------------------------------------------ built dataset (when present)
 
 PROCESSED = Path(__file__).resolve().parents[1] / CFG["dataset"]["processed_dir"]
@@ -164,8 +214,8 @@ def test_built_splits_have_no_overlap():
 
     keys = {}
     for s in ("train", "validation", "test"):
-        t = pq.read_table(PROCESSED / f"{s}.parquet", columns=["id", "code", "target"]).to_pylist()
-        assert t and all(r["code"].strip() and r["target"].strip() for r in t)
+        t = pq.read_table(PROCESSED / f"{s}.parquet", columns=["id", "code", "summary", "target"]).to_pylist()
+        assert t and all(r["code"].strip() and r["summary"].strip() and r["target"].strip() for r in t)
         keys[s] = {pp.code_key(r["code"]) for r in t}
     assert not keys["test"] & keys["train"] and not keys["validation"] & keys["train"]
     assert not keys["test"] & keys["validation"]
@@ -179,6 +229,9 @@ def test_dataset_api(client):
     assert client.get("/api/dataset/stats").status_code == 200
     assert client.get("/api/dataset/examples", params={"split": "nope"}).status_code == 400
     assert client.post("/api/dataset/jobs", json={"step": "bogus"}).status_code == 422
+    v = client.post("/api/dataset/verify")
+    assert v.status_code == 200
     if st["processed"]:
+        assert v.json()["valid"] is True and len(v.json()["samples"]) == 5
         page = client.get("/api/dataset/examples", params={"split": "test", "page_size": 3}).json()
-        assert len(page["items"]) == 3 and {"code", "target", "url", "repo"} <= set(page["items"][0])
+        assert len(page["items"]) == 3 and {"code", "summary", "target", "url", "repo"} <= set(page["items"][0])

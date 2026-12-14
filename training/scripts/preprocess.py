@@ -193,13 +193,26 @@ def build_target(summary: str | None, docstring: str | None) -> tuple[str, str]:
 
 # --------------------------------------------------------------------------- one row
 
+def _as_str(val: Any) -> str | None:
+    if isinstance(val, str):
+        return val
+    if isinstance(val, bytes):
+        return val.decode("utf-8", errors="replace")
+    return None
+
+
 def process_row(row: dict[str, Any], pcfg: dict[str, Any]) -> tuple[dict | None, str]:
     """Validate and clean one raw row. Returns (record, "ok") or (None, rejection_reason)."""
+    norm: dict[str, Any] = {}
     for col in REQUIRED_COLUMNS:
+        val = _as_str(row.get(col))
         if col in ("summary", "docstring"):
+            norm[col] = val
             continue
-        if not isinstance(row.get(col), str):
+        if val is None:
             return None, f"missing_{col}"
+        norm[col] = val
+    row = norm
     split = PARTITIONS.get(row["partition"].strip().lower())
     if split is None:
         return None, "unknown_partition"
@@ -230,9 +243,9 @@ def process_row(row: dict[str, Any], pcfg: dict[str, Any]) -> tuple[dict | None,
         return None, "target_not_english"
     uid = hashlib.sha1(f"{row['url']}|{row['func_name']}".encode("utf-8")).hexdigest()[:16]
     return {"id": uid, "split": split, "repo": row["repo"], "path": row["path"], "func_name": row["func_name"],
-            "url": row["url"], "code": code, "docstring": clean_text(row.get("docstring")), "target": target,
-            "target_source": source, "docstring_removed": info["docstring_removed"], "ast_ok": info["ast_ok"],
-            "code_key": code_key(code)}, "ok"
+            "url": row["url"], "code": code, "summary": target, "docstring": clean_text(row.get("docstring")),
+            "target": target, "target_source": source, "docstring_removed": info["docstring_removed"],
+            "ast_ok": info["ast_ok"], "code_key": code_key(code)}, "ok"
 
 
 def deduplicate(records_by_split: dict[str, list[dict]]) -> tuple[dict[str, list[dict]], dict[str, int]]:
@@ -260,8 +273,30 @@ def iter_raw_rows(files: list[Path], batch_size: int = 20000) -> Iterable[dict]:
 
     for p in files:
         pf = pq.ParquetFile(p)
+        missing = [c for c in REQUIRED_COLUMNS if c not in set(pf.schema_arrow.names)]
+        if missing:
+            raise RuntimeError(f"Raw parquet file {p} is missing required columns: {missing}")
+        if pf.metadata.num_rows <= 0:
+            raise RuntimeError(f"Raw parquet file {p} contains 0 rows (headers only).")
         for batch in pf.iter_batches(batch_size=batch_size, columns=list(REQUIRED_COLUMNS)):
             yield from batch.to_pylist()
+
+
+def _processed_files_valid(out_dir: Path) -> bool:
+    import pyarrow.parquet as pq
+
+    for s in SPLITS:
+        p = out_dir / f"{s}.parquet"
+        if not p.exists() or p.stat().st_size == 0:
+            return False
+        try:
+            pf = pq.ParquetFile(p)
+        except Exception:
+            return False
+        cols = set(pf.schema_arrow.names)
+        if pf.metadata.num_rows <= 0 or "code" not in cols or "summary" not in cols:
+            return False
+    return True
 
 
 def _summary(values: list[int]) -> dict[str, float]:
@@ -282,13 +317,14 @@ def run(cfg: dict, force: bool = False, rows: Iterable[dict] | None = None, out_
     stats_file = stats_file or (REPORTS / "dataset_statistics.json")
     raw_info: dict[str, Any] = {}
     total_rows = None
+    from_raw = rows is None
     if rows is None:
         man = cached_manifest(cfg)
         if not man:
             raise SystemExit("The raw dataset is not downloaded (or incomplete). Run: python -m training.scripts.download_dataset")
         existing = read_json(out_dir / "manifest.json")
         if not force and existing and existing.get("raw_downloaded_at") == man["downloaded_at"] \
-                and existing.get("preprocessing") == pcfg and all((out_dir / f"{s}.parquet").exists() for s in SPLITS):
+                and existing.get("preprocessing") == pcfg and _processed_files_valid(out_dir):
             print("Processed dataset is up to date - nothing to do (use --force to rebuild).", file=sys.stderr)
             return read_json(stats_file) or existing
         files = parquet_files(raw_dir(cfg))
@@ -311,22 +347,39 @@ def run(cfg: dict, force: bool = False, rows: Iterable[dict] | None = None, out_
         by_split[rec["split"]].append(rec)
     valid_count = sum(len(v) for v in by_split.values())
     kept, dup = deduplicate(by_split)
+    all_kept = [r for s in SPLITS for r in kept[s]]
+    if n == 0:
+        raise RuntimeError("Preprocessing aborted: input dataset contains 0 rows (headers only).")
+    if not all_kept:
+        raise RuntimeError(
+            f"Preprocessing aborted: all {n} rows were rejected ({dict(reasons.most_common())}). "
+            "Refusing to write empty header-only Parquet files."
+        )
+    if from_raw:
+        empty_splits = [s for s in SPLITS if not kept[s]]
+        if empty_splits:
+            raise RuntimeError(
+                f"Preprocessing aborted: split(s) {empty_splits} ended up empty after filtering "
+                f"(reasons={dict(reasons.most_common())})."
+            )
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    cols = ["id", "repo", "path", "func_name", "url", "code", "docstring", "target", "target_source"]
+    cols = ["id", "repo", "path", "func_name", "url", "code", "summary", "docstring", "target", "target_source"]
     split_stats = {}
     for s in SPLITS:
         recs = kept[s]
         table = pa.Table.from_pylist([{c: r[c] for c in cols} for r in recs],
                                      schema=pa.schema([(c, pa.string()) for c in cols]))
-        pq.write_table(table, out_dir / f"{s}.parquet", compression="zstd")
+        dest = out_dir / f"{s}.parquet"
+        tmp = out_dir / f"{s}.parquet.tmp"
+        pq.write_table(table, tmp, compression="zstd")
+        tmp.replace(dest)
         split_stats[s] = {"examples": len(recs), "repositories": len({r["repo"] for r in recs}),
                           "target_from_summary": sum(r["target_source"] == "summary" for r in recs),
                           "target_from_docstring": sum(r["target_source"] == "docstring" for r in recs),
                           "code_chars": _summary([len(r["code"]) for r in recs]),
                           "target_words": _summary([len(r["target"].split()) for r in recs]),
-                          "file_size_bytes": (out_dir / f"{s}.parquet").stat().st_size}
-    all_kept = [r for s in SPLITS for r in kept[s]]
+                          "file_size_bytes": dest.stat().st_size}
     stats = {
         "dataset": cfg["dataset"]["hf_id"], "created_at": now(), **raw_info,
         "input_rows": n,
@@ -340,6 +393,7 @@ def run(cfg: dict, force: bool = False, rows: Iterable[dict] | None = None, out_
         "total_examples": len(all_kept),
         "train_examples": len(kept["train"]), "validation_examples": len(kept["validation"]), "test_examples": len(kept["test"]),
         "splits": split_stats,
+        "columns": cols,
         "docstrings_removed_from_code": sum(r["docstring_removed"] for r in all_kept),
         "python3_parseable": sum(r["ast_ok"] for r in all_kept),
         "processed_size_bytes": sum(v["file_size_bytes"] for v in split_stats.values()),
@@ -348,22 +402,54 @@ def run(cfg: dict, force: bool = False, rows: Iterable[dict] | None = None, out_
     write_json(stats_file, stats)
     write_json(out_dir / "manifest.json", {"dataset": cfg["dataset"]["hf_id"], "created_at": stats["created_at"],
                                            "raw_downloaded_at": raw_info.get("raw_downloaded_at"), "preprocessing": pcfg,
-                                           "counts": {s: len(kept[s]) for s in SPLITS}})
+                                           "columns": cols, "counts": {s: len(kept[s]) for s in SPLITS}})
     return stats
 
 
-def load_split(cfg: dict, split: str, limit: int | None = None, seed: int = 42) -> list[dict]:
-    """Read a processed split; ``limit`` draws a reproducible random subset."""
+def load_split(cfg: dict, split: str, limit: int | None = None, seed: int = 42,
+               columns: list[str] | None = None) -> list[dict]:
+    """Read a processed split efficiently; ``limit`` draws a reproducible random subset without loading all rows."""
+    import random
     import pyarrow.parquet as pq
 
     path = resolve(cfg["dataset"]["processed_dir"]) / f"{split}.parquet"
     if not path.exists():
         raise SystemExit(f"{path} not found. Run: python -m training.scripts.preprocess")
-    rows = pq.read_table(path).to_pylist()
-    if limit is not None and limit < len(rows):
-        import random
+    pf = pq.ParquetFile(path)
+    total = pf.metadata.num_rows
+    if total <= 0:
+        raise SystemExit(f"{path} contains 0 rows (headers only). Run: python -m training.scripts.preprocess --force")
+    avail = set(pf.schema_arrow.names)
+    if "code" not in avail or ("summary" not in avail and "target" not in avail):
+        raise SystemExit(f"{path} is missing required columns ('code' and 'summary'/'target'). Found: {sorted(avail)}")
+    selected = [c for c in (columns or list(pf.schema_arrow.names)) if c in avail]
+    for req in ("id", "code", "summary", "target"):
+        if req in avail and req not in selected:
+            selected.append(req)
 
-        rows = random.Random(seed).sample(rows, limit)
+    if limit is not None and limit < total:
+        wanted = sorted(random.Random(seed).sample(range(total), limit))
+        rows: list[dict] = []
+        pos, wi = 0, 0
+        for batch in pf.iter_batches(batch_size=8192, columns=selected):
+            n_batch = batch.num_rows
+            end = pos + n_batch
+            indices = []
+            while wi < len(wanted) and wanted[wi] < end:
+                indices.append(wanted[wi] - pos)
+                wi += 1
+            if indices:
+                rows.extend(batch.take(indices).to_pylist())
+            pos = end
+            if wi >= len(wanted):
+                break
+    else:
+        rows = pq.read_table(path, columns=selected).to_pylist()
+
+    for r in rows:
+        desc = r.get("summary") or r.get("target") or ""
+        r["summary"] = desc
+        r["target"] = r.get("target") or desc
     return rows
 
 

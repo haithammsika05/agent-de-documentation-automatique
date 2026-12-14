@@ -1,5 +1,5 @@
-import { BrainCircuit, Database, Download, FlaskConical, Play, RefreshCw, Square } from "lucide-react";
-import { useState } from "react";
+import { BrainCircuit, Database, Download, FlaskConical, Play, RefreshCw, ShieldCheck, Square } from "lucide-react";
+import { useEffect, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,9 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { CodeBlock, PageHeader, Table, Td, Th, Tr } from "@/components/ui/misc";
 import {
   api,
+  type DatasetSample,
   type DatasetStatus,
+  type DatasetVerifyReport,
   type EvaluationSummary,
   type LossPoint,
   type ModelsStatus,
@@ -39,6 +41,7 @@ export default function DatasetTraining() {
   const { notify } = useToast();
   const ds = useApi<DatasetStatus>("/api/dataset/status", 4000);
   const tr = useApi<TrainingStatus>("/api/training/status", 4000);
+  const trCfg = useApi<{ config: { training?: { max_train_samples?: number | null; epochs?: number } } }>("/api/training/config");
   const loss = useApi<LossPoint[]>("/api/training/loss", 8000);
   const models = useApi<ModelsStatus>("/api/training/models", 10000);
   const ev = useApi<EvaluationSummary | { available: false }>("/api/evaluation/latest", 15000);
@@ -47,32 +50,84 @@ export default function DatasetTraining() {
     5000,
   );
   const settings = useApi<{ runtime: RuntimeSettings }>("/api/settings");
-  const [samples, setSamples] = useState(400);
-  const [epochs, setEpochs] = useState(1);
-  const [evalN, setEvalN] = useState(100);
-
-  const job = useAction((step: string) => api.post("/api/dataset/jobs", { step }));
-  const train = useAction((dry: boolean) => api.post<{ refused?: boolean; blockers?: string[] }>("/api/training/start", { dry_run: dry, max_samples: samples, epochs }));
-  const stop = useAction(() => api.post("/api/training/stop"));
-  const evaluate = useAction(() => api.post("/api/evaluation/run", { num_samples: evalN }));
-  const setMode = useAction((mode: string) => api.put("/api/settings", { generation_mode: mode }));
 
   const d = ds.data;
   const t = tr.data;
   const m = models.data;
   const running = !!t?.process_running;
   const jobRunning = !!d?.job?.running;
+  const datasetReady = !!d?.processed && !!d?.valid && (d?.counts?.train ?? 0) > 0 && (d?.counts?.validation ?? 0) > 0;
+
+  const [previewSplit, setPreviewSplit] = useState<"train" | "validation" | "test">("train");
+  const examples = useApi<{ total: number; items: DatasetSample[] }>(
+    datasetReady ? `/api/dataset/examples?split=${previewSplit}&page=1&page_size=5` : null,
+  );
+
+  const [samples, setSamples] = useState(256);
+  const [epochs, setEpochs] = useState(1);
+  const [cfgSynced, setCfgSynced] = useState(false);
+  const [evalN, setEvalN] = useState(100);
+  const [verifyReport, setVerifyReport] = useState<DatasetVerifyReport | null>(null);
+
+  useEffect(() => {
+    const tc = trCfg.data?.config?.training;
+    if (tc && !cfgSynced) {
+      if (typeof tc.max_train_samples === "number" && tc.max_train_samples >= 8) setSamples(tc.max_train_samples);
+      if (typeof tc.epochs === "number" && tc.epochs >= 1) setEpochs(tc.epochs);
+      setCfgSynced(true);
+    }
+  }, [trCfg.data, cfgSynced]);
+
+  const job = useAction((step: string) => api.post("/api/dataset/jobs", { step }));
+  const verify = useAction(() => api.post<DatasetVerifyReport>("/api/dataset/verify"));
+  const train = useAction((dry: boolean) =>
+    api.post<{ refused?: boolean; blockers?: string[] }>("/api/training/start", { dry_run: dry, max_samples: samples, epochs }),
+  );
+  const stop = useAction(() => api.post("/api/training/stop"));
+  const evaluate = useAction(() => api.post("/api/evaluation/run", { num_samples: evalN }));
+  const setMode = useAction((mode: string) => api.put("/api/settings", { generation_mode: mode }));
+
   const evalData = ev.data && "results" in ev.data ? ev.data : null;
   const mode = settings.data?.runtime.generation_mode ?? "static";
+
+  const totalValid =
+    d?.counts && d.processed
+      ? d.counts.train + d.counts.validation + d.counts.test
+      : (d?.statistics?.total_examples ?? null);
+  const removedCount = d?.statistics
+    ? (d.statistics.invalid_samples ?? 0) + (d.statistics.duplicates_removed ?? 0)
+    : null;
+  const columns = verifyReport?.columns?.length ? verifyReport.columns : (d?.columns ?? []);
+  const previewSamples =
+    verifyReport && previewSplit === "train" && verifyReport.samples.length > 0
+      ? verifyReport.samples
+      : (examples.data?.items ?? []);
+
+  const runVerify = async () => {
+    const rep = await verify.run();
+    if (rep) {
+      setVerifyReport(rep);
+      ds.reload();
+      if (rep.valid) {
+        notify("success", "Dataset vérifié", `${fmt(rep.valid_examples)} exemples exploitables (${fmt(rep.train_examples)} train).`);
+      } else {
+        notify("error", "Dataset invalide ou vide", rep.errors.join(" ; "));
+      }
+    }
+  };
 
   return (
     <>
       <PageHeader
         icon={<BrainCircuit />}
         title="Dataset & Entraînement"
-        description="Jeu de données CodeSearchNet-Python, fine-tuning LoRA du modèle Qwen2.5-Coder (code Python → description) et comparaison avec le modèle d'origine."
+        description="Jeu de données CodeSearchNet-Python, vérification réelle des données, fine-tuning LoRA du modèle Qwen2.5-Coder et évaluation."
         actions={
-          <Button variant="secondary" size="sm" onClick={() => [ds, tr, loss, models, ev].forEach((x) => x.reload())}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => [ds, tr, loss, models, ev, examples].forEach((x) => x.reload())}
+          >
             <RefreshCw /> Actualiser
           </Button>
         }
@@ -85,32 +140,129 @@ export default function DatasetTraining() {
           title="Dataset"
           description={d ? <a className="underline" href={d.url} target="_blank" rel="noreferrer">{d.name}</a> : "…"}
           actions={
-            <>
+            <div className="flex flex-wrap items-center gap-2">
               <Badge tone={d?.downloaded ? "green" : "amber"}>{d?.downloaded ? "Téléchargé" : "Non téléchargé"}</Badge>
-              <Badge tone={d?.processed ? "green" : "amber"}>{d?.processed ? "Prétraité" : "Non prétraité"}</Badge>
-              <Button size="sm" variant="secondary" disabled={jobRunning || job.busy} onClick={async () => { await job.run("all"); ds.reload(); }}>
+              <Badge tone={datasetReady ? "green" : d?.processed ? "red" : "amber"}>
+                {datasetReady ? "Valide" : d?.processed ? "Invalide / vide" : "Non prétraité"}
+              </Badge>
+              <Button size="sm" variant="secondary" loading={verify.busy} disabled={jobRunning} onClick={runVerify}>
+                <ShieldCheck /> Vérifier le dataset
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={jobRunning || job.busy}
+                onClick={async () => {
+                  setVerifyReport(null);
+                  await job.run("all");
+                  ds.reload();
+                }}
+              >
                 <Download /> Télécharger & prétraiter
               </Button>
-            </>
+            </div>
           }
         />
-        <CardBody>
-          <ErrorAlert error={ds.error || job.error} />
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Stat label="Lignes brutes" value={fmt(d?.raw_rows)} hint={mb(d?.raw_size_bytes)} />
-            <Stat label="Exemples retenus" value={fmt(d?.statistics?.total_examples)} accent="green" />
+        <CardBody className="space-y-4">
+          <ErrorAlert error={ds.error || job.error || verify.error || d?.job?.error} />
+          {(d?.errors?.length ?? 0) > 0 && (
+            <Alert tone="error" title="Problème détecté sur le dataset">
+              <ul className="list-disc pl-4 space-y-0.5">
+                {d!.errors!.map((err, i) => (
+                  <li key={i}>{err}</li>
+                ))}
+              </ul>
+            </Alert>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            <Stat label="Exemples bruts" value={fmt(d?.raw_rows)} hint={mb(d?.raw_size_bytes)} />
+            <Stat label="Exemples valides" value={fmt(totalValid)} accent="green" hint="après preprocessing" />
+            <Stat label="Supprimés" value={fmt(removedCount)} accent="amber" hint="invalides + doublons" />
             <Stat label="Entraînement" value={fmt(d?.counts?.train)} accent="blue" />
-            <Stat label="Validation" value={fmt(d?.counts?.validation)} accent="amber" />
+            <Stat label="Validation" value={fmt(d?.counts?.validation)} accent="violet" />
             <Stat label="Test" value={fmt(d?.counts?.test)} accent="pink" />
           </div>
-          {d?.statistics && (
-            <p className="mt-3 text-xs text-[var(--text-muted)]">
-              {fmt(d.statistics.invalid_samples)} exemples invalides retirés ·{" "}
-              {fmt(d.statistics.duplicates_removed)} doublons retirés · séparation selon la colonne <code>partition</code> (aucune donnée de test en entraînement) ·
-              prétraité le {formatDate(d.processed_at ?? "")}
-            </p>
+
+          <div className="space-y-1 text-xs text-[var(--text-muted)]">
+            {d?.statistics && (
+              <p>
+                {fmt(d.statistics.invalid_samples)} exemples invalides retirés ·{" "}
+                {fmt(d.statistics.duplicates_removed)} doublons retirés · séparation selon la colonne <code>partition</code> ·{" "}
+                prétraité le {formatDate(d.processed_at ?? "")}
+              </p>
+            )}
+            {columns.length > 0 && (
+              <p>
+                Colonnes disponibles : <code>{columns.join(", ")}</code>
+              </p>
+            )}
+          </div>
+
+          {verifyReport && (
+            <Alert
+              tone={verifyReport.valid ? "success" : "error"}
+              title={`Vérification du ${formatDate(verifyReport.checked_at)} : ${verifyReport.valid ? "Dataset exploitable" : "Dataset invalide"}`}
+            >
+              <div className="space-y-1">
+                <div>
+                  Bruts : {fmt(verifyReport.total_examples)} · Valides : {fmt(verifyReport.valid_examples)} · Supprimés/vides :{" "}
+                  {fmt(verifyReport.removed_examples)} (train {fmt(verifyReport.train_examples)}, validation{" "}
+                  {fmt(verifyReport.validation_examples)}, test {fmt(verifyReport.test_examples)})
+                </div>
+                {verifyReport.errors.length > 0 && (
+                  <ul className="list-disc pl-4">
+                    {verifyReport.errors.map((e, i) => (
+                      <li key={i}>{e}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </Alert>
           )}
-          {d?.job?.log && d.job.log.length > 0 && <CodeBlock code={d.job.log.slice(-12).join("\n")} className="mt-3" maxHeight="14rem" />}
+
+          {d?.job?.log && d.job.log.length > 0 && <CodeBlock code={d.job.log.slice(-12).join("\n")} maxHeight="14rem" />}
+
+          {/* Aperçu d'exemples réels */}
+          <div className="pt-2 border-t border-[var(--border-subtle)]">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-medium text-[var(--text-primary)]">
+                Exemples réels du dataset prétraité (code Python → summary)
+              </div>
+              <Select
+                className="h-8 w-40 text-xs"
+                value={previewSplit}
+                onChange={(e) => setPreviewSplit(e.target.value as "train" | "validation" | "test")}
+                disabled={!datasetReady}
+              >
+                <option value="train">Split : train</option>
+                <option value="validation">Split : validation</option>
+                <option value="test">Split : test</option>
+              </Select>
+            </div>
+            <ErrorAlert error={examples.error} />
+            {previewSamples.length > 0 ? (
+              <div className="space-y-3">
+                {previewSamples.slice(0, 5).map((ex) => (
+                  <div key={ex.id} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-xs space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono font-medium text-[var(--text-primary)]">{ex.func_name}</span>
+                      <span className="text-[var(--text-muted)]">{ex.repo}</span>
+                    </div>
+                    <CodeBlock code={ex.code} maxHeight="10rem" />
+                    <div className="rounded-lg bg-emerald-500/10 px-3 py-2 text-[var(--text-primary)]">
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-300">Summary : </span>
+                      {ex.summary || ex.target}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--text-muted)]">
+                Aucun exemple exploitable chargé pour ce split. Cliquez sur « Vérifier le dataset » ou « Télécharger & prétraiter ».
+              </p>
+            )}
+          </div>
         </CardBody>
       </Card>
 
@@ -124,6 +276,11 @@ export default function DatasetTraining() {
         />
         <CardBody>
           <ErrorAlert error={tr.error || train.error || stop.error} />
+          {!datasetReady && (
+            <Alert tone="warning" title="Entraînement bloqué" className="mb-4">
+              Le dataset est absent, vide (headers uniquement) ou invalide. Téléchargez, prétraitez et vérifiez le dataset avant de lancer l'entraînement.
+            </Alert>
+          )}
           <div className="mb-4 flex flex-wrap items-end gap-3">
             <Field label="Exemples d'entraînement" className="w-48">
               <Input type="number" min={8} value={samples} onChange={(e) => setSamples(Number(e.target.value))} />
@@ -131,11 +288,11 @@ export default function DatasetTraining() {
             <Field label="Époques" className="w-28">
               <Input type="number" min={1} max={20} value={epochs} onChange={(e) => setEpochs(Number(e.target.value))} />
             </Field>
-            <Button variant="secondary" disabled={running || train.busy} onClick={() => train.run(true).then(() => tr.reload())}>
+            <Button variant="secondary" disabled={running || train.busy || !datasetReady} onClick={() => train.run(true).then(() => tr.reload())}>
               Dry-run
             </Button>
             <Button
-              disabled={running || train.busy}
+              disabled={running || train.busy || !datasetReady}
               onClick={async () => {
                 const r = await train.run(false);
                 if (r?.refused) notify("error", "Entraînement refusé", r.blockers?.join(" ; "));
@@ -214,7 +371,7 @@ export default function DatasetTraining() {
           actions={
             <>
               <Input className="h-8 w-24" type="number" min={1} value={evalN} onChange={(e) => setEvalN(Number(e.target.value))} />
-              <Button size="sm" disabled={evStatus.data?.process_running || running || evaluate.busy} onClick={() => evaluate.run().then(() => evStatus.reload())}>
+              <Button size="sm" disabled={evStatus.data?.process_running || running || evaluate.busy || !datasetReady} onClick={() => evaluate.run().then(() => evStatus.reload())}>
                 <Play /> Évaluer
               </Button>
             </>

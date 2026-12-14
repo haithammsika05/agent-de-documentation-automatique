@@ -85,6 +85,13 @@ def check(config: dict | None = None) -> dict:
     processed = ROOT / cfg["dataset"]["processed_dir"] / "train.parquet"
     if not processed.exists():
         blockers.append("Processed dataset not found: run download_dataset then preprocess first.")
+    elif packages.get("pyarrow"):
+        try:
+            from training.scripts.diagnose_dataset import verify_training_dataset
+
+            verify_training_dataset(cfg)
+        except Exception as exc:
+            blockers.append(str(exc))
     device = "cuda" if gpu["cuda_available"] and cfg.get("training", {}).get("device", "auto") in ("auto", "cuda") else "cpu"
     if device == "cpu":
         warnings.append("No CUDA GPU: training runs on CPU (float32). Keep max_train_samples small "
