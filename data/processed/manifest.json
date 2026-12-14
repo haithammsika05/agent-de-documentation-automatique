@@ -1,0 +1,29 @@
+{
+  "dataset": "khemprogrammer/code-search-net-python",
+  "created_at": "2026-12-14T09:53:01+00:00",
+  "raw_downloaded_at": "2026-12-08T11:03:18+00:00",
+  "preprocessing": {
+    "max_code_chars": 3000,
+    "max_code_lines": 120,
+    "min_target_words": 3,
+    "max_target_words": 48,
+    "strip_docstring_from_code": true
+  },
+  "columns": [
+    "id",
+    "repo",
+    "path",
+    "func_name",
+    "url",
+    "code",
+    "summary",
+    "docstring",
+    "target",
+    "target_source"
+  ],
+  "counts": {
+    "train": 394428,
+    "validation": 21993,
+    "test": 21290
+  }
+}

@@ -95,6 +95,26 @@ def test_prompt_contains_code_and_instruction():
     assert "def f(): pass" in msgs[1]["content"]
 
 
+def test_tokenization_and_dataloader_masking():
+    cfg = load_config()
+    from training.scripts.summarizer import LazyEncodedDataset, base_available, base_model_dir, collate
+
+    if not base_available(cfg):
+        pytest.skip("Base model not downloaded")
+    from torch.utils.data import DataLoader
+    from transformers import AutoTokenizer
+
+    tok = AutoTokenizer.from_pretrained(str(base_model_dir(cfg)))
+    rows = [
+        {"code": "def add_numbers(a, b):\n    return a + b", "summary": "Returns the sum of two numbers."},
+        {"code": "def greet(name):\n    return f'Hello {name}'", "summary": "Return a greeting message."},
+    ]
+    ds = LazyEncodedDataset(rows, tok, cfg)
+    batch = next(iter(DataLoader(ds, batch_size=2, collate_fn=collate(tok))))
+    assert batch["input_ids"].shape == batch["attention_mask"].shape == batch["labels"].shape
+    assert (batch["labels"] == -100).any() and (batch["labels"] != -100).any()
+
+
 def test_clean_generation_keeps_first_sentence():
     assert clean_generation("Returns the sum. It also logs.\nMore") == "Returns the sum."
     assert clean_generation("```python\n```") == ""

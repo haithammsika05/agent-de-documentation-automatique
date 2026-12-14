@@ -38,20 +38,26 @@ def plan(cfg: dict, n_train: int) -> dict:
 
 
 def dry_run(cfg: dict) -> dict:
+    from training.scripts.diagnose_dataset import verify_training_dataset
+
     res = check(cfg)
     problems = []
+    train: list[dict] = []
+    val: list[dict] = []
     try:
-        train = load_split(cfg, "train", cfg["training"]["max_train_samples"], cfg["training"]["seed"])
-        val = load_split(cfg, "validation", cfg["training"]["max_eval_samples"], cfg["training"]["seed"])
-    except SystemExit as exc:
-        train, val = [], []
+        verify_training_dataset(cfg)
+        train = load_split(cfg, "train", cfg["training"]["max_train_samples"], cfg["training"]["seed"],
+                           columns=["id", "func_name", "code", "summary", "target"])
+        val = load_split(cfg, "validation", cfg["training"]["max_eval_samples"], cfg["training"]["seed"],
+                         columns=["id", "func_name", "code", "summary", "target"])
+    except (SystemExit, ValueError) as exc:
         problems.append(str(exc))
     for name, rows in (("train", train), ("validation", val)):
         if not rows and not problems:
             problems.append(f"{name} split is empty")
-        bad = [r["id"] for r in rows if not r["code"].strip() or not r["target"].strip()]
+        bad = [r["id"] for r in rows if not r["code"].strip() or not (r.get("summary") or r.get("target") or "").strip()]
         if bad:
-            problems.append(f"{name}: {len(bad)} rows with empty code/target")
+            problems.append(f"{name}: {len(bad)} rows with empty code/summary")
     result = {"mode": "dry_run", "resources": res, "problems": problems, "planned": plan(cfg, len(train)),
               "validation_examples": len(val), "would_train": res["can_train"] and not problems}
     write_status(reset=True, state="dry_run_ok" if result["would_train"] else "dry_run_failed", mode="dry_run",
@@ -62,11 +68,12 @@ def dry_run(cfg: dict) -> dict:
 
 def train(cfg: dict, run_name: str | None = None, promote: bool = True) -> dict:
     import torch
-    from datasets import Dataset
     from peft import LoraConfig, get_peft_model
+    from torch.utils.data import DataLoader
     from transformers import AutoModelForCausalLM, AutoTokenizer, Trainer, TrainerCallback, TrainingArguments
 
-    from training.scripts.summarizer import collate, encode_example, ensure_base_model, pick_device, set_threads
+    from training.scripts.diagnose_dataset import verify_training_dataset
+    from training.scripts.summarizer import LazyEncodedDataset, collate, ensure_base_model, pick_device, set_threads
 
     t, lcfg = cfg["training"], cfg["lora"]
     run_id = run_name or f"run_{stamp()}"
@@ -79,8 +86,17 @@ def train(cfg: dict, run_name: str | None = None, promote: bool = True) -> dict:
                  started_at=now(), trained=False, base_model=cfg["model"]["base"], pid=os.getpid(),
                  max_train_samples=t["max_train_samples"], epochs=t["epochs"])
 
-    train_rows = load_split(cfg, "train", t["max_train_samples"], t["seed"])
-    val_rows = load_split(cfg, "validation", t["max_eval_samples"], t["seed"])
+    verify_training_dataset(cfg)
+    train_rows = load_split(cfg, "train", t["max_train_samples"], t["seed"],
+                            columns=["id", "func_name", "code", "summary", "target"])
+    val_rows = load_split(cfg, "validation", t["max_eval_samples"], t["seed"],
+                          columns=["id", "func_name", "code", "summary", "target"])
+    for name, rows in (("train", train_rows), ("validation", val_rows)):
+        if not rows:
+            raise ValueError(f"{name} split is empty; aborting training.")
+        bad = sum(1 for r in rows if not r["code"].strip() or not (r.get("summary") or r.get("target") or "").strip())
+        if bad:
+            raise ValueError(f"{name} split contains {bad} row(s) with empty code or summary; run preprocess --force.")
     p = plan(cfg, len(train_rows))
     log("plan", run_id=run_id, device=device, **p)
 
@@ -95,10 +111,17 @@ def train(cfg: dict, run_name: str | None = None, promote: bool = True) -> dict:
     trainable = sum(p_.numel() for p_ in model.parameters() if p_.requires_grad)
     total = sum(p_.numel() for p_ in model.parameters())
 
-    def enc(rows):
-        return Dataset.from_list([encode_example(tokenizer, r["code"], r["target"], cfg) for r in rows])
-
-    train_ds, val_ds = enc(train_rows), enc(val_rows)
+    train_ds = LazyEncodedDataset(train_rows, tokenizer, cfg)
+    val_ds = LazyEncodedDataset(val_rows, tokenizer, cfg)
+    collator = collate(tokenizer)
+    probe_loader = DataLoader(train_ds, batch_size=min(t["per_device_batch_size"], len(train_ds)), collate_fn=collator)
+    probe_batch = next(iter(probe_loader))
+    masked_tokens = int((probe_batch["labels"] == -100).sum())
+    target_tokens = int((probe_batch["labels"] != -100).sum())
+    if masked_tokens <= 0 or target_tokens <= 0:
+        raise ValueError(f"Invalid label masking in DataLoader batch: masked={masked_tokens}, target={target_tokens}")
+    log("dataloader_check", batch_shape=list(probe_batch["input_ids"].shape),
+        masked_tokens=masked_tokens, target_tokens=target_tokens)
     history_file = run_dir / "loss_history.csv"
     with history_file.open("w", newline="", encoding="utf-8") as fh:
         csv.writer(fh).writerow(["step", "epoch", "train_loss", "eval_loss", "learning_rate", "time"])
@@ -132,7 +155,7 @@ def train(cfg: dict, run_name: str | None = None, promote: bool = True) -> dict:
         greater_is_better=False, seed=t["seed"], report_to=[], use_cpu=device == "cpu",
         bf16=dtype == torch.bfloat16, dataloader_num_workers=0, remove_unused_columns=False, disable_tqdm=False)
     trainer = Trainer(model=model, args=args, train_dataset=train_ds, eval_dataset=val_ds,
-                      data_collator=collate(tokenizer), callbacks=[StatusCallback()])
+                      data_collator=collator, callbacks=[StatusCallback()])
 
     write_status(state="evaluating_base", trainable_params=trainable, total_params=total, planned=p)
     base_eval = trainer.evaluate()["eval_loss"]  # LoRA B matrices start at zero: this is the original model

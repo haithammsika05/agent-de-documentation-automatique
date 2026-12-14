@@ -95,11 +95,36 @@ def build_prompt(tokenizer, code: str, cfg: dict, instruction: str | None = None
 
 def encode_example(tokenizer, code: str, target: str, cfg: dict) -> dict[str, list[int]]:
     """Prompt tokens are masked (-100): the loss is computed on the description only."""
+    if not isinstance(code, str) or not code.strip():
+        raise ValueError("Cannot tokenize empty Python code.")
+    if not isinstance(target, str) or not target.strip():
+        raise ValueError("Cannot tokenize empty summary/target description.")
+    if tokenizer.eos_token_id is None:
+        raise ValueError("Tokenizer has no eos_token_id configured.")
     prompt_ids = tokenizer(build_prompt(tokenizer, code, cfg), add_special_tokens=False)["input_ids"]
-    target_ids = tokenizer(target, add_special_tokens=False)["input_ids"][: cfg["training"]["max_target_tokens"]]
+    target_ids = tokenizer(target.strip(), add_special_tokens=False)["input_ids"][: cfg["training"]["max_target_tokens"]]
+    if not target_ids:
+        raise ValueError("Summary tokenized to 0 tokens.")
     target_ids = target_ids + [tokenizer.eos_token_id]
     return {"input_ids": prompt_ids + target_ids, "attention_mask": [1] * (len(prompt_ids) + len(target_ids)),
             "labels": [-100] * len(prompt_ids) + target_ids}
+
+
+class LazyEncodedDataset:
+    """Memory-efficient PyTorch-compatible Dataset that tokenizes (code, summary) pairs on demand."""
+
+    def __init__(self, rows: list[dict], tokenizer, cfg: dict) -> None:
+        self.rows = rows
+        self.tokenizer = tokenizer
+        self.cfg = cfg
+
+    def __len__(self) -> int:
+        return len(self.rows)
+
+    def __getitem__(self, idx: int) -> dict[str, list[int]]:
+        row = self.rows[idx]
+        desc = row.get("summary") or row.get("target") or ""
+        return encode_example(self.tokenizer, row["code"], desc, self.cfg)
 
 
 def collate(tokenizer):

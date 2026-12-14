@@ -15,6 +15,11 @@ def status():
     return dss.status()
 
 
+@router.post("/verify")
+def verify():
+    return dss.verify()
+
+
 @router.get("/stats")
 def stats():
     return dss.statistics()

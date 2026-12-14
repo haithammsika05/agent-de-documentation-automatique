@@ -288,6 +288,7 @@ export interface DatasetStatistics {
   invalid_by_reason: Record<string, number>;
   duplicates_removed: number;
   processed_size_bytes: number;
+  columns?: string[];
 }
 
 export interface DatasetStatus {
@@ -297,11 +298,45 @@ export interface DatasetStatus {
   raw_rows: number | null;
   raw_size_bytes: number | null;
   downloaded_at: string | null;
+  raw_columns?: string[];
   processed: boolean;
+  valid: boolean;
   counts: { train: number; validation: number; test: number } | null;
+  columns?: string[];
   processed_at: string | null;
+  errors?: string[];
   statistics: DatasetStatistics | null;
-  job: { running: boolean; step?: string; log?: string[]; returncode?: number | null };
+  job: { running: boolean; step?: string; log?: string[]; returncode?: number | null; error?: string | null };
+}
+
+export interface DatasetSample {
+  id: string;
+  repo: string;
+  func_name: string;
+  code: string;
+  summary: string;
+  target?: string;
+}
+
+export interface DatasetVerifyReport {
+  dataset: string;
+  checked_at: string;
+  valid: boolean;
+  errors: string[];
+  total_examples: number;
+  processed_rows: number;
+  valid_examples: number;
+  removed_examples: number;
+  invalid_samples: number;
+  duplicates_removed: number;
+  empty_processed_rows: number;
+  train_examples: number;
+  validation_examples: number;
+  test_examples: number;
+  columns: string[];
+  raw: { available: boolean; files: number; rows: number; columns: string[]; problems: string[] };
+  splits: Record<string, { exists: boolean; rows: number; valid_rows: number; empty_rows: number; columns: string[]; error?: string | null }>;
+  samples: DatasetSample[];
 }
 
 export interface TrainingStatus {
