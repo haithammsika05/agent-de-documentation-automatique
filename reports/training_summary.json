@@ -1,14 +1,14 @@
 {
-  "run_id": "smoke_test",
-  "created_at": "2026-12-08T11:22:49+00:00",
+  "run_id": "run_20261214T105601",
+  "created_at": "2026-12-14T12:01:43+00:00",
   "device": "cpu",
   "base_model": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
   "dataset": "khemprogrammer/code-search-net-python",
-  "train_examples": 16,
-  "validation_examples": 8,
+  "train_examples": 256,
+  "validation_examples": 48,
   "full_training": false,
   "epochs": 1,
-  "optimizer_steps": 2,
+  "optimizer_steps": 16,
   "trainable_params": 8798208,
   "total_params": 502830976,
   "lora": {
@@ -28,17 +28,17 @@
   "hyperparameters": {
     "learning_rate": 0.0003,
     "per_device_batch_size": 4,
-    "gradient_accumulation_steps": 2,
+    "gradient_accumulation_steps": 4,
     "warmup_ratio": 0.05,
     "lr_scheduler": "cosine",
-    "max_source_tokens": 256,
+    "max_source_tokens": 192,
     "max_target_tokens": 48,
     "seed": 42
   },
-  "train_loss": 2.4939,
-  "train_runtime_sec": 310.2,
-  "base_eval_loss": 3.36422,
-  "finetuned_eval_loss": 2.66597,
-  "best_checkpoint": "C:\\Users\\PC\\Desktop\\Projet agent documentation\\training\\checkpoints\\smoke_test\\checkpoints\\checkpoint-2",
-  "adapter_dir": "C:\\Users\\PC\\Desktop\\Projet agent documentation\\training\\checkpoints\\smoke_test\\adapter"
+  "train_loss": 2.42771,
+  "train_runtime_sec": 3426.0,
+  "base_eval_loss": 3.16421,
+  "finetuned_eval_loss": 2.23432,
+  "best_checkpoint": "C:\\Users\\PC\\Desktop\\Projet agent documentation\\training\\checkpoints\\run_20261214T105601\\checkpoints\\checkpoint-16",
+  "adapter_dir": "C:\\Users\\PC\\Desktop\\Projet agent documentation\\training\\checkpoints\\run_20261214T105601\\adapter"
 }

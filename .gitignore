@@ -49,3 +49,9 @@ node_modules/
 frontend/dist/
 
 .claude/
+
+# DocGen (training/docgen): prepared JSONL corpus, training runs and weights are regenerated locally
+data/docgen/*.jsonl
+data/docgen/work/
+training/docgen_runs/
+models/docgen/

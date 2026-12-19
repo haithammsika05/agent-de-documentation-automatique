@@ -26,8 +26,7 @@ class ProjectOut(BaseModel):
 
 
 class GenerateRequest(BaseModel):
-    mode: Literal["static", "ollama", "local_base", "finetuned"] | None = None
-    model: str | None = None
+    mode: Literal["static", "local_base", "finetuned", "docgen"] | None = None
     max_llm_items: int | None = Field(default=None, ge=0, le=500)
 
 
@@ -50,27 +49,19 @@ class DocumentOut(BaseModel):
 
 
 class LLMSelectRequest(BaseModel):
-    ollama_model: str | None = None
-    ollama_finetuned_model: str | None = None
-    generation_mode: Literal["static", "ollama", "local_base", "finetuned"] | None = None
-    ollama_base_url: str | None = None
+    generation_mode: Literal["static", "local_base", "finetuned", "docgen"] | None = None
 
 
 class LLMTestRequest(BaseModel):
-    model: str
-    task: Literal["function", "free"] = "function"
+    """Playground: document one function with one of the project's own models."""
+
+    model: Literal["docgen:scratch", "local:finetuned", "local:base"] = "docgen:scratch"
     language: Literal["python", "javascript", "typescript", "java"] = "python"
     code: str = Field(min_length=1, max_length=20000)
-    prompt: str | None = Field(default=None, max_length=4000)
-    temperature: float = Field(default=0.1, ge=0, le=2)
 
 
 class SettingsUpdate(BaseModel):
-    ollama_base_url: str | None = None
-    ollama_model: str | None = None
-    ollama_finetuned_model: str | None = None
-    generation_mode: Literal["static", "ollama", "local_base", "finetuned"] | None = None
-    ollama_timeout_sec: float | None = Field(default=None, gt=0, le=3600)
+    generation_mode: Literal["static", "local_base", "finetuned", "docgen"] | None = None
     max_llm_items: int | None = Field(default=None, ge=0, le=500)
 
 
@@ -88,5 +79,4 @@ class TrainingStartRequest(BaseModel):
 
 class EvaluationRequest(BaseModel):
     num_samples: int | None = Field(default=None, ge=1, le=20000)
-    ollama_model: str | None = None
     skip_loss: bool = False

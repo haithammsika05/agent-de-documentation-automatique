@@ -6,7 +6,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert, ErrorAlert, Spinner } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/misc";
-import { api, downloadFile, type LlmStatus, type OllamaModel, type RuntimeSettings } from "@/lib/api";
+import { api, downloadFile, type LlmStatus, type RuntimeSettings } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { useProjects } from "@/lib/project-context";
 import { useTheme } from "@/lib/theme-context";
@@ -26,7 +26,6 @@ export default function SettingsPage() {
   const health = useApi<{ status: string; app: string; version: string }>("/api/health");
   const { data, loading, error, reload } = useApi<SettingsData>("/api/settings");
   const llm = useApi<LlmStatus>("/api/llm/status");
-  const models = useApi<OllamaModel[]>(llm.data?.reachable ? "/api/llm/models" : null);
 
   const [form, setForm] = useState<RuntimeSettings | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -55,27 +54,6 @@ export default function SettingsPage() {
     }
   };
 
-  const test = async () => {
-    if (!form) return;
-    setBusy("test");
-    setMsg(null);
-    try {
-      await api.put("/api/settings", { ollama_base_url: form.ollama_base_url });
-      const s = await api.get<LlmStatus>("/api/llm/status");
-      llm.reload();
-      if (s.reachable) {
-        setMsg({ tone: "success", text: `Ollama v${s.server_version} joignable à ${form.ollama_base_url} (${s.latency_ms} ms).` });
-        toast.success("Ollama en ligne", `v${s.server_version}`);
-      } else {
-        setMsg({ tone: "warning", text: `Ollama hors ligne : ${s.error}` });
-      }
-    } catch (e) {
-      setMsg({ tone: "error", text: (e as Error).message });
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const exportDocsZip = async () => {
     if (!current) return;
     setBusy("export_docs");
@@ -92,22 +70,22 @@ export default function SettingsPage() {
 
   if (loading || !form) return error ? <ErrorAlert error={error} /> : <Spinner />;
   const set = <K extends keyof RuntimeSettings>(k: K, v: RuntimeSettings[K]) => setForm({ ...form, [k]: v });
-  const installedNames = (models.data ?? []).map((m) => m.name);
 
   return (
     <>
       <PageHeader
         icon={<SettingsIcon />}
         title="Paramètres"
-        description="Connexion Backend, configuration Ollama/LLM, préférences d'interface et exportations."
+        description="Connexion Backend, modèle de génération (modèles entraînés dans le projet), préférences d'interface et exportations."
       />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_390px]">
         <div className="space-y-6">
           <Card>
             <CardHeader
-              title="État Ollama & Paramètres LLM"
+              title="Modèle de génération"
               icon={<Server />}
+              description="Modèles entraînés dans ce projet, exécutés localement par le backend (aucun Ollama, aucune API externe)."
               actions={
                 <Button size="sm" onClick={save} loading={busy === "save"}>
                   <Save /> Enregistrer
@@ -115,51 +93,24 @@ export default function SettingsPage() {
               }
             />
             <CardBody className="grid gap-4 md:grid-cols-2">
-              <Field
-                label="URL du serveur Ollama"
-                className="md:col-span-2"
-                hint="Utilisez 127.0.0.1 plutôt que localhost sous Windows pour éviter les délais IPv6."
-              >
-                <div className="flex gap-2">
-                  <Input value={form.ollama_base_url} onChange={(e) => set("ollama_base_url", e.target.value)} />
-                  <Button variant="secondary" onClick={test} loading={busy === "test"}>
-                    Tester
-                  </Button>
-                </div>
-              </Field>
-              <Field label="Modèle Ollama">
-                <Input list="settings-models" value={form.ollama_model} onChange={(e) => set("ollama_model", e.target.value)} />
-              </Field>
-              <datalist id="settings-models">
-                {installedNames.map((n) => (
-                  <option key={n} value={n} />
-                ))}
-              </datalist>
               <Field label="Mode de génération par défaut">
                 <Select value={form.generation_mode} onChange={(e) => set("generation_mode", e.target.value as RuntimeSettings["generation_mode"])}>
+                  <option value="docgen">docgen (Transformer entraîné from scratch, sans LLM pré-entraîné)</option>
+                  <option value="finetuned">finetuned (Qwen2.5-Coder-0.5B + LoRA entraîné sur CodeSearchNet)</option>
+                  <option value="local_base">local_base (Qwen2.5-Coder-0.5B d'origine, comparaison)</option>
                   <option value="static">static (analyse statique uniquement)</option>
-                  <option value="ollama">ollama (modèle local)</option>
-                  <option value="local_base">local_base (Qwen2.5-Coder-0.5B d'origine)</option>
-                  <option value="finetuned">finetuned (Qwen2.5-Coder-0.5B fine-tuné CodeSearchNet)</option>
                 </Select>
               </Field>
-              <Field label="Délai d'expiration (s)">
-                <Input type="number" min={1} value={form.ollama_timeout_sec} onChange={(e) => set("ollama_timeout_sec", Number(e.target.value))} />
-              </Field>
-              <Field label="Appels LLM max par génération" hint="Limite le temps de génération sur CPU">
+              <Field label="Appels au modèle max par génération" hint="Limite le temps de génération sur CPU">
                 <Input type="number" min={0} max={500} value={form.max_llm_items} onChange={(e) => set("max_llm_items", Number(e.target.value))} />
               </Field>
-              <Field label="Modèles disponibles dans Ollama">
+              <Field label="Modèles entraînés" className="md:col-span-2">
                 <div className="flex min-h-[36px] flex-wrap items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs">
-                  {installedNames.length ? (
-                    installedNames.map((m) => (
-                      <Badge key={m} tone="violet">
-                        {m}
-                      </Badge>
-                    ))
-                  ) : (
-                    <span className="text-[var(--text-muted)]">{llm.data?.reachable ? "Aucun modèle" : "Ollama hors ligne"}</span>
-                  )}
+                  {(llm.data?.models ?? []).map((m) => (
+                    <Badge key={m.id} tone={m.available ? "green" : "red"}>
+                      {m.mode} · {m.available ? "disponible" : "absent"}
+                    </Badge>
+                  ))}
                 </div>
               </Field>
               {msg && (

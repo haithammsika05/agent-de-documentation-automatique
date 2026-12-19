@@ -1,5 +1,11 @@
 # Dataset: CodeSearchNet-Python
 
+> **Multi-source corpus for DocGen.** The from-scratch model (`training/docgen/`) uses a separate, multi-source
+> corpus: Python Code Docstring AST Corpus (mandatory), CodeSearchNet-Python, Code2Doc (Python subset) and
+> DistilKaggle (optional), with AST metadata and a repository-level split shared by all sources. See
+> [docgen-pipeline.md](docgen-pipeline.md) and `reports/docgen_dataset_report.md`. This page describes the
+> CodeSearchNet pipeline of the LoRA fine-tuning.
+
 DocuMind AI uses one dataset: [`khemprogrammer/code-search-net-python`](https://huggingface.co/datasets/khemprogrammer/code-search-net-python),
 the Python part of CodeSearchNet (real functions from open-source GitHub repositories, with their docstrings).
 The former synthetic DocuAgent-CodeDoc dataset (`dataset/`) and its scripts were removed.

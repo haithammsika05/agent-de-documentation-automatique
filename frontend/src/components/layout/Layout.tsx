@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import type { LlmStatus } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { useProjects } from "@/lib/project-context";
 import { useTheme } from "@/lib/theme-context";
@@ -33,7 +34,7 @@ export const NAV = [
   { to: "/analysis", label: "Analyse du code", icon: Code2, group: "Projet actif" },
   { to: "/architecture", label: "Architecture du projet", icon: Network, group: "Projet actif" },
   { to: "/documentation", label: "Documentation générée", icon: BookOpenText, group: "Projet actif" },
-  { to: "/assistant", label: "Assistant IA", icon: Bot, group: "Intelligence Artificielle" },
+  { to: "/assistant", label: "Modèles entraînés", icon: Bot, group: "Intelligence Artificielle" },
   { to: "/training", label: "Dataset & Entraînement", icon: BrainCircuit, group: "Intelligence Artificielle" },
   { to: "/history", label: "Historique", icon: History, group: "Système" },
   { to: "/settings", label: "Paramètres", icon: Settings, group: "Système" },
@@ -88,36 +89,31 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
-      <OllamaBadge />
+      <ModelBadge />
     </div>
   );
 }
 
-function OllamaBadge() {
-  const { data } = useApi<{ reachable: boolean; selected_model: string; generation_mode: string; selected_model_installed: boolean }>(
-    "/api/llm/status",
-    30000,
-  );
+function ModelBadge() {
+  const { data } = useApi<LlmStatus>("/api/llm/status", 30000);
+  const active = data?.models.find((m) => m.mode === data.generation_mode);
   return (
     <NavLink
       to="/assistant"
       className="m-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-xs transition hover:border-violet-400/40"
     >
       <div className="flex items-center gap-2">
-        <span className={cn("size-2 rounded-full", data?.reachable ? "animate-pulse-soft bg-emerald-400" : "bg-rose-400")} />
+        <span className={cn("size-2 rounded-full", data?.mode_ready ? "animate-pulse-soft bg-emerald-400" : "bg-amber-400")} />
         <span className="font-medium text-[var(--text-primary)]">
-          Ollama {data ? (data.reachable ? "en ligne" : "hors ligne") : "…"}
+          Modèle {data ? (data.mode_ready ? "prêt" : "non entraîné") : "…"}
         </span>
       </div>
       {data && (
         <div className="mt-1.5 space-y-0.5 text-[var(--text-muted)]">
-          <div className="truncate">
-            Modèle : <span className="text-[var(--text-secondary)]">{data.selected_model}</span>
-            {data.reachable && !data.selected_model_installed && <span className="text-amber-500"> (absent)</span>}
-          </div>
           <div>
             Mode : <span className="text-[var(--text-secondary)]">{data.generation_mode}</span>
           </div>
+          {active && <div className="truncate" title={active.label}>{active.label}</div>}
         </div>
       )}
     </NavLink>

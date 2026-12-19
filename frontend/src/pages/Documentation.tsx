@@ -43,7 +43,7 @@ export default function Documentation() {
       <PageHeader
         icon={<BookOpenText />}
         title="Documentation générée"
-        description="Consultez, éditez localement, prévisualisez et exportez les documents générés à partir de l'analyse statique (avec descriptions Ollama optionnelles)."
+        description="Consultez, éditez localement, prévisualisez et exportez les documents générés à partir de l'analyse statique (avec descriptions écrites par les modèles entraînés du projet)."
       />
       <RequireProject>{(id) => <DocsView key={id} projectId={id} />}</RequireProject>
     </>
@@ -56,7 +56,6 @@ function DocsView({ projectId }: { projectId: string }) {
   const settings = useApi<{ runtime: RuntimeSettings }>("/api/settings");
   const docs = useApi<DocMeta[]>(`/api/projects/${projectId}/docs`);
   const [mode, setMode] = useState<RuntimeSettings["generation_mode"]>("static");
-  const [model, setModel] = useState("");
   const [maxItems, setMaxItems] = useState(25);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +76,6 @@ function DocsView({ projectId }: { projectId: string }) {
     try {
       const r = await api.post<GenResult>(`/api/projects/${projectId}/docs/generate`, {
         mode,
-        model: model.trim() || null,
         max_llm_items: mode === "static" ? null : maxItems,
       });
       setResult(r);
@@ -114,24 +112,16 @@ function DocsView({ projectId }: { projectId: string }) {
       <Card>
         <CardHeader title="Générer / Régénérer la documentation" icon={<Sparkles />} />
         <CardBody>
-          <div className="grid gap-4 md:grid-cols-4">
+          <div className="grid gap-4 md:grid-cols-3">
             <Field label="Mode de génération">
               <Select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
-                <option value="static">Statique uniquement (sans LLM)</option>
-                <option value="ollama">Ollama (modèle local)</option>
-                <option value="local_base">Qwen2.5-Coder-0.5B d'origine (local)</option>
-                <option value="finetuned">Qwen2.5-Coder-0.5B fine-tuné (CodeSearchNet)</option>
+                <option value="docgen">DocGen — Transformer entraîné from scratch</option>
+                <option value="finetuned">Qwen2.5-Coder-0.5B + LoRA entraîné (CodeSearchNet)</option>
+                <option value="local_base">Qwen2.5-Coder-0.5B d'origine (comparaison)</option>
+                <option value="static">Statique uniquement (sans modèle)</option>
               </Select>
             </Field>
-            <Field label="Modèle personnalisé" hint={mode === "static" ? "Inactif en mode statique" : "Vide = modèle des Paramètres"}>
-              <Input
-                disabled={mode === "static"}
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                placeholder={settings.data?.runtime.ollama_model}
-              />
-            </Field>
-            <Field label="Max appels LLM" hint="Les symboles non documentés passent en premier">
+            <Field label="Max appels au modèle" hint="Les symboles non documentés passent en premier">
               <Input
                 type="number"
                 min={0}

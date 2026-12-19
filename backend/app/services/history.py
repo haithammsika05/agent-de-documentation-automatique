@@ -18,12 +18,10 @@ def log_event(db: Session, kind: str, message: str, project_id: str | None = Non
     return ev
 
 
+GENERATION_MODES = {"static", "local_base", "finetuned", "docgen"}
+
 RUNTIME_KEYS = {
-    "ollama_base_url": str,
-    "ollama_model": str,
-    "ollama_finetuned_model": str,
     "generation_mode": str,
-    "ollama_timeout_sec": float,
     "max_llm_items": int,
 }
 
@@ -31,11 +29,7 @@ RUNTIME_KEYS = {
 def runtime_settings(db: Session) -> dict[str, Any]:
     s = get_settings()
     values: dict[str, Any] = {
-        "ollama_base_url": s.ollama_base_url,
-        "ollama_model": s.ollama_model,
-        "ollama_finetuned_model": s.ollama_finetuned_model,
         "generation_mode": s.generation_mode,
-        "ollama_timeout_sec": s.ollama_timeout_sec,
         "max_llm_items": 25,
     }
     for row in db.scalars(select(AppSetting)):
@@ -44,6 +38,8 @@ def runtime_settings(db: Session) -> dict[str, Any]:
                 values[row.key] = RUNTIME_KEYS[row.key](row.value)
             except ValueError:
                 pass
+    if values["generation_mode"] not in GENERATION_MODES:  # e.g. the removed "ollama" mode stored by an old version
+        values["generation_mode"] = s.generation_mode if s.generation_mode in GENERATION_MODES else "docgen"
     return values
 
 

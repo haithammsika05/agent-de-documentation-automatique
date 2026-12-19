@@ -16,7 +16,7 @@ dataset:
     strip_docstring_from_code: true   # the `code` column embeds the docstring: keeping it would leak the target
 
 model:
-  base: Qwen/Qwen2.5-Coder-0.5B-Instruct   # same family as the Ollama model used by the app (qwen2.5-coder:7b)
+  base: Qwen/Qwen2.5-Coder-0.5B-Instruct   # small code model, fine-tunable on CPU
   base_dir: models/base/Qwen2.5-Coder-0.5B-Instruct   # local copy, downloaded once, never modified
   finetuned_dir: models/finetuned                     # promoted LoRA adapter (only after validation)
 

@@ -30,13 +30,11 @@ def report():
 
 @router.post("/run", status_code=202)
 def run(body: EvaluationRequest, db: Session = Depends(get_db)):
-    rt = runtime_settings(db)
     try:
-        st = es.start(body.num_samples, body.ollama_model, rt["ollama_base_url"], body.skip_loss)
+        st = es.start(body.num_samples, body.skip_loss)
     except RuntimeError as exc:
         raise HTTPException(409, str(exc)) from exc
-    log_event(db, "evaluation", f"Evaluation started (samples={body.num_samples or 'config'}, "
-                                f"ollama={body.ollama_model or 'no'})")
+    log_event(db, "evaluation", f"Evaluation started (samples={body.num_samples or 'config'})")
     return st
 
 

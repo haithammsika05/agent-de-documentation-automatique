@@ -1,6 +1,5 @@
-# docker compose up --build                     -> backend + frontend (static generation, no LLM)
-# docker compose --profile ollama up --build    -> also starts Ollama; then:
-#   docker compose exec ollama ollama pull qwen2.5-coder:7b
+# docker compose up --build   -> backend + frontend. Documentation is written by the models trained in this
+# project (models/docgen from scratch, models/finetuned LoRA), loaded by the backend: no Ollama, no external API.
 services:
   backend:
     build:
@@ -10,13 +9,11 @@ services:
       - path: .env
         required: false
     environment:
-      # Ollama running on the host instead: DOCKER_OLLAMA_URL=http://host.docker.internal:11434
-      OLLAMA_BASE_URL: ${DOCKER_OLLAMA_URL:-http://ollama:11434}
       CORS_ORIGINS: http://localhost:8080
     volumes:
       - backend-data:/app/backend/data
       - ./data:/app/data        # CodeSearchNet-Python (raw + processed)
-      - ./models:/app/models    # base model + fine-tuned adapter
+      - ./models:/app/models    # DocGen (from scratch), base model + fine-tuned LoRA adapter
       - ./reports:/app/reports  # dataset statistics, training and evaluation reports
     ports:
       - "8000:8000"
@@ -28,14 +25,5 @@ services:
     ports:
       - "8080:80"
 
-  ollama:
-    image: ollama/ollama:latest
-    profiles: ["ollama"]
-    volumes:
-      - ollama-models:/root/.ollama
-    ports:
-      - "11434:11434"
-
 volumes:
   backend-data:
-  ollama-models:

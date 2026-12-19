@@ -28,7 +28,7 @@ async def lifespan(_: FastAPI):
 
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan,
-              description="Static-analysis-first documentation agent with Ollama / fine-tuned LLM support.")
+              description="Static-analysis-first documentation agent with its own trained models (DocGen from scratch, LoRA fine-tune).")
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
                    allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
 for module in (system, projects, documentation, drift, llm, dataset, training, evaluation):

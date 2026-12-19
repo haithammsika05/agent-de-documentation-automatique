@@ -1,10 +1,14 @@
 # Fine-tuning
 
+> **Two training pipelines.** This page covers LoRA fine-tuning of the pretrained Qwen2.5-Coder-0.5B. The project
+> also trains its own model **from scratch** (DocGen: encoder-decoder Transformer + BPE tokenizer, no pretrained
+> weights, AST-enhanced input, per-epoch validation, best checkpoint, early stopping): see
+> [docgen-pipeline.md](docgen-pipeline.md).
+
 ## Model and why
-- DocuMind serves `qwen2.5-coder:7b` through Ollama. A 7B model cannot be fine-tuned on this machine (no CUDA GPU,
-  16 GB RAM), and Ollama only runs models, it does not train them.
-- The fine-tuned model is therefore **`Qwen/Qwen2.5-Coder-0.5B-Instruct`**, the same family (same tokenizer and
-  chat template) in a size that trains on a CPU. On a GPU, `model.base` can point to the 1.5B or 3B variant.
+- A 7B model cannot be fine-tuned on this machine (no CUDA GPU, 16 GB RAM).
+- The fine-tuned model is therefore **`Qwen/Qwen2.5-Coder-0.5B-Instruct`**, a code model in a size that trains on a
+  CPU. On a GPU, `model.base` can point to the 1.5B or 3B variant.
 - **LoRA** (PEFT): rank 16, alpha 32, dropout 0.05 on `q,k,v,o,gate,up,down_proj` — 8.8 M trainable parameters
   out of 503 M (1.75 %). The base weights in `models/base/` are never modified.
 
@@ -62,6 +66,6 @@ The `training`, `lora`, `evaluation` and `prompt` sections can also be edited th
 (validated: learning rate, epochs, LoRA rank, device…). Current CPU profile: 256 examples, 1 epoch, batch 4 ×
 gradient accumulation 4 (16 optimizer steps), learning rate 3e-4, 192 code tokens, 48 description tokens.
 
-## Optional: use the adapter in Ollama
-`python -m training.scripts.export_model --llama-cpp <path> --create` merges the adapter, converts it to GGUF and
-registers `documind-coder` in Ollama. DocuMind does not need this: the backend loads the adapter directly.
+## Use in the app
+The backend loads the promoted adapter directly from `models/finetuned/` (transformers + PEFT, in-process): no
+Ollama and no export step are involved.

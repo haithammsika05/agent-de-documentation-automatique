@@ -1,8 +1,9 @@
 """DocumentationGenerator: produces every documentation artefact for an analysed project.
 
-Modes: ``static`` (analysis only), ``ollama`` (model served by Ollama writes descriptions), ``local_base``
-(local Qwen2.5-Coder-0.5B, original weights), ``finetuned`` (the same model + the LoRA adapter fine-tuned on
-CodeSearchNet-Python; falls back to a fine-tuned model registered in Ollama when no local adapter exists). Results are *proposals*: they are stored in the DB and
+Modes (every model is trained in this project and runs locally, no Ollama / external API): ``static``
+(analysis only), ``docgen`` (encoder-decoder Transformer trained from scratch in training/docgen, no pretrained
+LLM - the default), ``finetuned`` (Qwen2.5-Coder-0.5B + the LoRA adapter fine-tuned on CodeSearchNet-Python),
+``local_base`` (the same Qwen model without the adapter, for comparison). Results are *proposals*: they are stored in the DB and
 in ``data/outputs/<project>``; they are written into the project only through ``apply_documents``
 after validation, with a backup of the previous files.
 """
@@ -34,9 +35,8 @@ from app.generators.markdown import (
 from app.generators.openapi import build_openapi, to_json, to_yaml, validate_openapi
 from app.generators.readme import generate_readme, merge_readme, unified_diff
 from app.services.history import log_event, runtime_settings
-from app.services.llm_documenter import LLMDocumenter, LocalDocumenter, code_excerpt
+from app.services.llm_documenter import DocGenDocumenter, LocalDocumenter, code_excerpt
 from app.services.local_model_service import availability as local_availability
-from app.services.ollama_service import OllamaError, OllamaService
 from app.services.project_service import get_project, latest_analysis
 
 FILENAMES = {
@@ -57,8 +57,7 @@ def _check_function_grounding(md: str, fn: dict) -> list[str]:
     return [] if got == expected else [f"{fn['qualname']}: documented parameters {got} != code {expected}"]
 
 
-def generate_documents(db: Session, project_id: str, mode: str | None = None, model: str | None = None,
-                       max_llm_items: int | None = None) -> dict[str, Any]:
+def generate_documents(db: Session, project_id: str, mode: str | None = None, max_llm_items: int | None = None) -> dict[str, Any]:
     proj = get_project(db, project_id)
     analysis_row = latest_analysis(db, project_id)
     if analysis_row is None:
@@ -66,30 +65,26 @@ def generate_documents(db: Session, project_id: str, mode: str | None = None, mo
     a = analysis_row.result
     rt = runtime_settings(db)
     mode = mode or rt["generation_mode"]
-    if mode not in {"static", "ollama", "local_base", "finetuned"}:
+    if mode not in {"static", "local_base", "finetuned", "docgen"}:
         raise ValueError(f"Unknown generation mode: {mode}")
     model_name = None
-    documenter: LLMDocumenter | LocalDocumenter | None = None
+    documenter: LocalDocumenter | DocGenDocumenter | None = None
     warnings: list[str] = []
     local = local_availability()
-    if mode == "local_base" or (mode == "finetuned" and local["finetuned"] and not model):
+    if mode == "docgen":
+        # DocGen: encoder-decoder Transformer trained from scratch (no pretrained LLM, no Ollama)
+        if not local["docgen"]:
+            raise ValueError("No DocGen model in models/docgen: run python -m training.docgen.train.")
+        documenter = DocGenDocumenter()
+        model_name = documenter.model
+    elif mode in ("local_base", "finetuned"):
         # local Qwen2.5-Coder-0.5B: original weights, or + the LoRA adapter fine-tuned on CodeSearchNet-Python
         if not local["base"]:
             raise ValueError("The local base model is not downloaded (models/base).")
+        if mode == "finetuned" and not local["finetuned"]:
+            raise ValueError("No validated LoRA adapter in models/finetuned: run python -m training.scripts.train.")
         documenter = LocalDocumenter(finetuned=mode == "finetuned")
         model_name = documenter.model
-    elif mode != "static":
-        # Ollama: the configured model, or a fine-tuned model exported to GGUF and registered in Ollama
-        model_name = model or (rt["ollama_finetuned_model"] if mode == "finetuned" else rt["ollama_model"])
-        svc = OllamaService(rt["ollama_base_url"], rt["ollama_timeout_sec"])
-        try:
-            if not svc.has_model(model_name):
-                raise OllamaError(f"Model '{model_name}' is not installed in Ollama"
-                                  + (" and no validated adapter exists in models/finetuned (train a model first)."
-                                     if mode == "finetuned" else "."))
-        except OllamaError as exc:
-            raise ValueError(str(exc)) from exc
-        documenter = LLMDocumenter(model_name, svc)
     budget = max_llm_items if max_llm_items is not None else rt["max_llm_items"]
     root = Path(a["root"])
     source_cache: dict[str, str] = {}

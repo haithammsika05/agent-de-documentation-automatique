@@ -26,12 +26,36 @@ def _cfg() -> dict:
     return load_config(get_settings().training_config)
 
 
+def _docgen_dir() -> str:
+    from training.docgen.prepare import load_config as load_docgen_config
+
+    return load_docgen_config()["training"]["best_dir"]
+
+
+def docgen_available() -> bool:
+    from training.docgen.inference import DocGenerator
+
+    return DocGenerator.available(_docgen_dir())
+
+
+def get_docgen():
+    """The DocGen Transformer trained from scratch (models/docgen), loaded once."""
+    from training.docgen.inference import DocGenerator
+
+    with _lock:
+        if "docgen" not in _cache:
+            if not DocGenerator.available(_docgen_dir()):
+                raise LocalModelUnavailable("No DocGen model in models/docgen: run python -m training.docgen.train.")
+            _cache["docgen"] = DocGenerator.load(_docgen_dir())
+        return _cache["docgen"]
+
+
 def availability() -> dict[str, Any]:
     from training.scripts.summarizer import base_available, finetuned_available
 
     cfg = _cfg()
     return {"base": base_available(cfg), "finetuned": finetuned_available(cfg), "base_model": cfg["model"]["base"],
-            "loaded": sorted(_cache)}
+            "docgen": docgen_available(), "loaded": sorted(_cache)}
 
 
 def get_summarizer(finetuned: bool):
@@ -48,7 +72,8 @@ def get_summarizer(finetuned: bool):
     key = "with_adapter" if has_ft else "base_only"
     with _lock:
         if key not in _cache:
-            _cache.clear()  # the adapter changed (promotion): drop the old instance
+            for k in [k for k in _cache if k != "docgen"]:  # the adapter changed (promotion): drop the old instance
+                del _cache[k]
             _cache[key] = Summarizer(cfg, adapter_dir=finetuned_dir(cfg) if has_ft else None)
         return _cache[key], finetuned
 

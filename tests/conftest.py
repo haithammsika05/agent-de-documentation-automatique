@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).parent / "fixtures"
 _TMP = Path(tempfile.mkdtemp(prefix="docuagent_tests_"))
 os.environ["DATA_DIR"] = str(_TMP / "data")
-os.environ["OLLAMA_BASE_URL"] = "http://127.0.0.1:9"  # nothing listens there: tests never depend on a real Ollama
 for p in (str(ROOT / "backend"), str(ROOT)):
     if p not in sys.path:
         sys.path.insert(0, p)

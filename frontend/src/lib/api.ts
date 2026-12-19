@@ -246,37 +246,27 @@ export interface HistoryEvent {
   created_at: string;
 }
 
+export type GenerationMode = "static" | "local_base" | "finetuned" | "docgen";
+
 export interface RuntimeSettings {
-  ollama_base_url: string;
-  ollama_model: string;
-  ollama_finetuned_model: string;
-  generation_mode: "static" | "ollama" | "local_base" | "finetuned";
-  ollama_timeout_sec: number;
+  generation_mode: GenerationMode;
   max_llm_items: number;
 }
 
-export interface OllamaModel {
-  name: string;
-  size_bytes: number;
-  modified_at: string;
-  family: string | null;
-  parameter_size: string | null;
-  quantization: string | null;
+/** One of the models trained in this project (run locally by the backend, no Ollama). */
+export interface LocalModel {
+  id: "docgen:scratch" | "local:finetuned" | "local:base";
+  mode: GenerationMode;
+  label: string;
+  path: string;
+  available: boolean;
 }
 
 export interface LlmStatus {
-  reachable: boolean;
-  url: string;
-  server_version?: string;
-  latency_ms?: number;
-  error?: string;
-  cli: { installed: boolean; path: string | null; version: string | null };
-  selected_model: string;
-  finetuned_model: string;
-  generation_mode: string;
-  model_count: number;
-  selected_model_installed: boolean;
-  finetuned_model_installed: boolean;
+  generation_mode: GenerationMode;
+  mode_ready: boolean;
+  models: LocalModel[];
+  local_models: { base: boolean; finetuned: boolean; docgen: boolean; base_model: string; loaded: string[] };
 }
 
 export interface DatasetStatistics {

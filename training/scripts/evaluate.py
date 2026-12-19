@@ -2,14 +2,12 @@
 
     python -m training.scripts.evaluate                          # evaluation.num_test_samples test rows
     python -m training.scripts.evaluate --num-samples 200
-    python -m training.scripts.evaluate --ollama-model qwen2.5-coder:7b --num-samples 20   # + the app's Ollama model
 
 Models
 ------
 * ``base``      - Qwen2.5-Coder-0.5B-Instruct as downloaded (LoRA adapter disabled).
 * ``finetuned`` - the same weights + the promoted LoRA adapter (models/finetuned).  Reported as ``not_available``
   when no adapter has been promoted - never with invented numbers.
-* ``ollama:<name>`` (optional) - the larger model DocuMind uses through Ollama, same prompt.
 
 Metrics: ROUGE-L F1, BLEU-4 (smoothed sentence average and corpus BLEU), exact match (normalised), validation loss
 (local models only), empty-output rate, mean output length, mean inference time per sample.
@@ -87,24 +85,6 @@ def aggregate(preds: list[str], refs: list[str], times: list[float]) -> dict[str
             "mean_inference_sec": round(sum(times) / n, 3)}
 
 
-# --------------------------------------------------------------------------- optional Ollama model
-
-def ollama_generator(model: str, cfg: dict, url: str) -> Callable[[str], tuple[str, float]]:
-    import httpx
-
-    from training.scripts.summarizer import clean_generation, messages
-
-    def gen(code: str) -> tuple[str, float]:
-        started = time.perf_counter()
-        r = httpx.post(f"{url.rstrip('/')}/api/chat", timeout=600,
-                       json={"model": model, "messages": messages(code[:4000], cfg), "stream": False,
-                             "options": {"temperature": 0, "num_predict": cfg["evaluation"]["max_new_tokens"]}})
-        r.raise_for_status()
-        return clean_generation(r.json()["message"]["content"]), round(time.perf_counter() - started, 3)
-
-    return gen
-
-
 # --------------------------------------------------------------------------- run
 
 def _progress(done: int, total: int, model: str) -> None:
@@ -112,8 +92,7 @@ def _progress(done: int, total: int, model: str) -> None:
     print(f"\r{model}: {done}/{total}   ", end="", file=sys.stderr, flush=True)
 
 
-def run(cfg: dict, num_samples: int | None = None, ollama_model: str | None = None,
-        ollama_url: str = "http://127.0.0.1:11434", skip_loss: bool = False) -> dict[str, Any]:
+def run(cfg: dict, num_samples: int | None = None, skip_loss: bool = False) -> dict[str, Any]:
     from training.scripts.summarizer import Summarizer, finetuned_available, finetuned_dir
 
     ev = cfg["evaluation"]
@@ -125,8 +104,6 @@ def run(cfg: dict, num_samples: int | None = None, ollama_model: str | None = No
     models: dict[str, Callable[[str], tuple[str, float]]] = {"base": lambda c: s.generate(c, use_adapter=False)}
     if has_ft:
         models["finetuned"] = lambda c: s.generate(c, use_adapter=True)
-    if ollama_model:
-        models[f"ollama:{ollama_model}"] = ollama_generator(ollama_model, cfg, ollama_url)
 
     preds: dict[str, list[str]] = {}
     times: dict[str, list[float]] = {}
@@ -136,7 +113,7 @@ def run(cfg: dict, num_samples: int | None = None, ollama_model: str | None = No
         for i, r in enumerate(test):
             try:
                 text, sec = gen(r["code"])
-            except Exception as exc:  # e.g. Ollama not running: reported, not invented
+            except Exception as exc:  # e.g. model failed to load: reported, not invented
                 errors[name] = f"{type(exc).__name__}: {exc}"
                 break
             preds[name].append(text)
@@ -208,12 +185,10 @@ def markdown_report(summary: dict, cols: list[str]) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--num-samples", type=int)
-    ap.add_argument("--ollama-model", help="also evaluate an Ollama model (e.g. qwen2.5-coder:7b)")
-    ap.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     ap.add_argument("--skip-loss", action="store_true", help="do not compute validation loss")
     args = ap.parse_args()
     try:
-        summary = run(load_config(), args.num_samples, args.ollama_model, args.ollama_url, args.skip_loss)
+        summary = run(load_config(), args.num_samples, skip_loss=args.skip_loss)
     except Exception as exc:
         write_json(EVAL_STATUS, {"state": "failed", "error": f"{type(exc).__name__}: {exc}", "updated_at": now()})
         raise

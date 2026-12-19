@@ -231,8 +231,3 @@ class TrainingJob(ScriptJob):
 
 job = TrainingJob()
 eval_job = ScriptJob("training.scripts.evaluate")
-
-
-def modelfile() -> dict[str, Any]:
-    f = get_settings().models_dir / "Modelfile"
-    return {"exists": f.exists(), "content": f.read_text(encoding="utf-8") if f.exists() else None, "path": str(f)}

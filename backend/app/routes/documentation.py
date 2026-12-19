@@ -29,7 +29,7 @@ def _analysis(db: Session, project_id: str) -> dict:
 def generate(project_id: str, body: GenerateRequest, db: Session = Depends(get_db)):
     project_or_404(db, project_id)
     try:
-        res, ms = ds.timed(ds.generate_documents, db, project_id, body.mode, body.model, body.max_llm_items)
+        res, ms = ds.timed(ds.generate_documents, db, project_id, body.mode, body.max_llm_items)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     return {**res, "duration_ms": ms}

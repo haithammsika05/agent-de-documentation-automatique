@@ -38,12 +38,10 @@ def markdown_report() -> str:
     return f.read_text(encoding="utf-8") if f.exists() else ""
 
 
-def start(num_samples: int | None, ollama_model: str | None, ollama_url: str, skip_loss: bool) -> dict:
+def start(num_samples: int | None, skip_loss: bool) -> dict:
     args: list[str] = []
     if num_samples:
         args += ["--num-samples", str(num_samples)]
-    if ollama_model:
-        args += ["--ollama-model", ollama_model, "--ollama-url", ollama_url]
     if skip_loss:
         args.append("--skip-loss")
     return eval_job.launch(args)

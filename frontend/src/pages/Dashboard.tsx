@@ -31,7 +31,7 @@ interface DashboardData {
   languages: Record<string, number>;
   recent_projects: { id: string; name: string; status: string; doc_score: number | null; updated_at: string }[];
   watching: string[];
-  ollama: { reachable: boolean; version: string | null; model: string; mode: string };
+  generator: { mode: string; docgen_available: boolean; finetuned_available: boolean; base_model: string };
   events: { kind: string; message: string; created_at: string; project_id: string | null }[];
 }
 
@@ -67,7 +67,7 @@ export default function Dashboard() {
       <PageHeader
         icon={<LayoutDashboard />}
         title="Dashboard"
-        description="Vue d'ensemble en temps réel issue des analyses statiques, générations de documentation et appels Ollama enregistrés."
+        description="Vue d'ensemble en temps réel issue des analyses statiques, générations de documentation et appels aux modèles entraînés du projet."
         actions={
           <div className="flex flex-wrap gap-2">
             <Link to="/import">
@@ -99,11 +99,11 @@ export default function Dashboard() {
           hint={docScores.length ? `moyenne sur ${docScores.length} projet(s)` : "aucun projet analysé"}
         />
         <Stat
-          label="Appels LLM"
+          label="Appels aux modèles"
           value={data.llm_runs}
           icon={<Bot />}
           accent="violet"
-          hint={data.ollama.reachable ? `Ollama en ligne (${data.ollama.model})` : "Ollama hors ligne"}
+          hint={`Mode par défaut : ${data.generator.mode}`}
         />
       </div>
 
@@ -137,18 +137,15 @@ export default function Dashboard() {
           <CardHeader title="État de la stack IA" icon={<Bot />} />
           <CardBody className="space-y-3.5 text-sm">
             <Row
-              label="Ollama"
-              value={
-                data.ollama.reachable ? (
-                  <Badge tone="green">en ligne {data.ollama.version}</Badge>
-                ) : (
-                  <Badge tone="red">hors ligne</Badge>
-                )
-              }
+              label="DocGen (from scratch)"
+              value={data.generator.docgen_available ? <Badge tone="green">entraîné</Badge> : <Badge tone="amber">non entraîné</Badge>}
             />
-            <Row label="Modèle actif" value={<span className="font-mono text-xs">{data.ollama.model}</span>} />
-            <Row label="Mode par défaut" value={<Badge tone="violet">{data.ollama.mode}</Badge>} />
-            <Row label="Appels LLM journalisés" value={data.llm_runs} />
+            <Row
+              label="LoRA fine-tuné"
+              value={data.generator.finetuned_available ? <Badge tone="green">validé</Badge> : <Badge tone="amber">aucun</Badge>}
+            />
+            <Row label="Mode par défaut" value={<Badge tone="violet">{data.generator.mode}</Badge>} />
+            <Row label="Appels journalisés" value={data.llm_runs} />
           </CardBody>
         </Card>
       </div>

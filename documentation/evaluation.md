@@ -1,11 +1,11 @@
 # Evaluation: original vs fine-tuned model
 
+> DocGen (model trained from scratch) has its own evaluation on a repository-disjoint test split
+> (`python -m training.docgen.evaluate` → `reports/docgen_evaluation.json`), described in
+> [docgen-pipeline.md](docgen-pipeline.md).
+
 ```powershell
 .\.venv\Scripts\python -m training.scripts.evaluate --num-samples 100
-```
-Optional, adds the Ollama model used by the app (slow on CPU):
-```powershell
-.\.venv\Scripts\python -m training.scripts.evaluate --num-samples 20 --ollama-model qwen2.5-coder:7b
 ```
 It can also be started from the **Dataset & Entraînement** page.
 
@@ -16,8 +16,8 @@ It can also be started from the **Dataset & Entraînement** page.
   same post-processing (first sentence of the first line).
 - **Original model** = `Qwen2.5-Coder-0.5B-Instruct` with the LoRA adapter *disabled*; **fine-tuned model** = the
   same weights with the promoted adapter (`models/finetuned`). The comparison isolates the effect of fine-tuning.
-- If no adapter has been promoted, `finetuned` is reported as `not_available`; if a model fails (e.g. Ollama not
-  running) it is reported as `failed` with the error. No number is ever filled in by hand.
+- If no adapter has been promoted, `finetuned` is reported as `not_available`; if a model fails (e.g. it
+  cannot be loaded) it is reported as `failed` with the error. No number is ever filled in by hand.
 
 ## Metrics
 | Metric | Meaning |

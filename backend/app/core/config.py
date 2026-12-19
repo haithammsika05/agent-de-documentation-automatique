@@ -25,11 +25,10 @@ class Settings(BaseSettings):
     max_files_per_project: int = 5000
     max_file_kb: int = 512
 
-    ollama_base_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "qwen2.5-coder:7b"
-    ollama_finetuned_model: str = "documind-coder"  # optional GGUF export of the adapter
-    ollama_timeout_sec: float = 120.0
-    generation_mode: str = "static"  # static | ollama | local_base | finetuned
+    # Documentation is written by models trained in this project, run locally (no Ollama, no external API):
+    # docgen = Transformer trained from scratch (default), finetuned = Qwen2.5-Coder-0.5B + our LoRA adapter,
+    # local_base = the same Qwen model without the adapter (comparison), static = analysis only.
+    generation_mode: str = "docgen"  # static | local_base | finetuned | docgen
 
     training_dir: Path = ROOT_DIR / "training"
     training_config: Path = ROOT_DIR / "training" / "config.yaml"  # dataset + fine-tuning configuration

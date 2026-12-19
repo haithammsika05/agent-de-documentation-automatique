@@ -1,0 +1,96 @@
+# DocGen - from-scratch documentation model: dataset sources, preprocessing, model and training settings.
+# Paths are relative to the repository root.  No pretrained LLM, no Ollama, no external API is used anywhere.
+
+sources:
+  # Mandatory specialised source: Python code + docstring + flattened AST (used to learn code structure).
+  ast_corpus:
+    enabled: true
+    hf_id: Mir-2002/python_code_docstring_ast_corpus
+    revision: d53ce635a79ac74a08e919c67f753c16357d92d6   # pinned commit inspected on 2026-12-18
+    raw_dir: data/raw/python-code-docstring-ast-corpus
+    files: [train.json, val.json, test.json]
+    license: "not declared on the dataset card (no license field); code from 26 upstream repos under their own licenses"
+  # Python half of CodeSearchNet (already downloaded by training/scripts/download_dataset.py).
+  codesearchnet:
+    enabled: true
+    hf_id: khemprogrammer/code-search-net-python
+    raw_dir: data/raw/code-search-net-python
+    license: "apache-2.0 (dataset card); upstream code from permissively licensed GitHub repositories"
+  # Curated multi-language function/documentation pairs (Python subset is compatible).
+  code2doc:
+    enabled: true
+    hf_id: kaanrkaraman/code2doc
+    revision: 6dce42c9807563904ffdf0b95545bfaaf49140e5
+    raw_dir: data/raw/code2doc
+    license: "cc-by-4.0 (dataset card) - attribution required"
+  # DistilKaggle (Kaggle notebooks, Zenodo; not on the Hugging Face Hub).  Optional: place its code-cell CSV/parquet
+  # files in raw_dir.  Only Python functions/classes with a docstring found inside code cells are compatible.
+  distilkaggle:
+    enabled: true
+    raw_dir: data/raw/distilkaggle
+    license: "check the Zenodo record of the files you provide"
+
+preprocessing:
+  languages: [python]           # the AST representation is Python-only: other Code2Doc languages are excluded
+  max_code_lines: 120
+  max_code_chars: 6000
+  min_summary_words: 3
+  max_summary_words: 60         # summary trimmed at a sentence boundary
+  max_item_words: 40            # per parameter / return / exception description
+  max_target_words: 220         # rendered target longer than this is rejected
+  max_ast_tokens: 96
+  workers: 6                    # processes used for CodeSearchNet (455k rows)
+
+split:
+  ratios: {train: 0.8, validation: 0.1, test: 0.1}
+  # Repositories are assigned to one split for ALL sources (pandas from the AST corpus, Code2Doc and CodeSearchNet
+  # lands in the same split).  Groups are assigned source by source in this order, each source aiming at the ratios.
+  source_order: [ast_corpus, code2doc, distilkaggle, codesearchnet]
+  seed: 42
+
+output:
+  dir: data/docgen               # train.jsonl / validation.jsonl / test.jsonl + dataset_report.json
+  report_md: reports/docgen_dataset_report.md
+
+tokenizer:
+  vocab_size: 8000              # the output projection dominates CPU cost: 8k halves it vs 16k
+  min_frequency: 2
+  max_train_texts: 200000
+
+model:
+  d_model: 256
+  nhead: 4
+  encoder_layers: 2
+  decoder_layers: 2
+  dim_feedforward: 1024
+  dropout: 0.0                  # CPU dropout masks (bernoulli_) measured at 52% of a step; few epochs -> no overfitting
+  max_source_tokens: 192       # structure (sig / params / AST) comes first, so truncation cuts code only
+  max_target_tokens: 96         # p95 of target length is ~80 words
+
+training:
+  use_ast: true                 # prepend kind / signature / params / returns / raises / flattened AST to the code
+  max_ast_words: 40             # first 40 flattened-AST tokens in the input (null = all, up to max_ast_tokens)
+  # Examples per source used for training (null = all).  The AST corpus is always used in full.
+  max_train_per_source: {ast_corpus: null, code2doc: null, distilkaggle: null, codesearchnet: 10000}
+  max_eval_per_source: {ast_corpus: 1500, code2doc: 400, distilkaggle: 400, codesearchnet: 1500}
+  epochs: 3                     # sized for a 4-core laptop CPU on battery (~2.9 s/step measured); raise it on a GPU
+  batch_size: 32
+  learning_rate: 0.0007
+  warmup_steps: 300
+  weight_decay: 0.01
+  label_smoothing: 0.1
+  grad_clip: 1.0
+  early_stopping_patience: 2
+  early_stopping_min_delta: 0.005
+  generation_eval_samples: 160  # greedy decoding on this many validation examples after each epoch (ROUGE-L)
+  seed: 42
+  num_threads: null
+  device: auto
+  runs_dir: training/docgen_runs
+  best_dir: models/docgen       # best checkpoint promoted here (model.pt + tokenizer.json + config)
+
+evaluation:
+  max_test_per_source: {ast_corpus: 1000, code2doc: 300, distilkaggle: 300, codesearchnet: 1000}
+  beam_size: 1
+  max_new_tokens: 96            # = model.max_target_tokens
+  reports_dir: reports

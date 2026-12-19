@@ -14,7 +14,7 @@ from app.database.session import get_db
 from app.schemas.api import SettingsUpdate
 from app.services import dataset_service, evaluation_service, training_service
 from app.services.history import log_event, runtime_settings, update_runtime_settings
-from app.services.ollama_service import OllamaService
+from app.services.local_model_service import availability as local_availability
 from app.services.project_service import latest_analysis, latest_drift
 from app.services.watcher import watcher_manager
 
@@ -49,7 +49,7 @@ def dashboard(db: Session = Depends(get_db)):
                        "drift_score": d.score if d else None, "updated_at": p.updated_at})
     docs = db.scalar(select(func.count()).select_from(GeneratedDocument)) or 0
     llm_runs = db.scalar(select(func.count()).select_from(LLMRun)) or 0
-    ollama = OllamaService(rt["ollama_base_url"]).status()
+    local = local_availability()
     ds = dataset_service.statistics()
     models = training_service.models_status()
     ev = evaluation_service.latest_report()
@@ -59,8 +59,8 @@ def dashboard(db: Session = Depends(get_db)):
         "projects": len(projects), "totals": dict(totals), "documents": docs, "llm_runs": llm_runs,
         "languages": dict(langs), "drift_types": dict(drift_types), "recent_projects": recent[:6],
         "watching": list(watcher_manager.observers),
-        "ollama": {"reachable": ollama["reachable"], "version": ollama.get("server_version"), "model": rt["ollama_model"],
-                   "mode": rt["generation_mode"]},
+        "generator": {"mode": rt["generation_mode"], "docgen_available": local["docgen"],
+                      "finetuned_available": local["base"] and local["finetuned"], "base_model": local["base_model"]},
         "dataset": {"available": ds.get("available", False), "name": ds.get("dataset"), "total": ds.get("total_examples"),
                     "train": ds.get("train_examples"), "validation": ds.get("validation_examples"), "test": ds.get("test_examples")},
         "training": {"state": tr.get("state"), "trained": tr.get("trained", False),

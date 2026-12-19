@@ -1,0 +1,510 @@
+{
+  "created_at": "2026-12-18T16:43:24+00:00",
+  "runtime_sec": 1020.3,
+  "limit_per_source": null,
+  "config": {
+    "preprocessing": {
+      "languages": [
+        "python"
+      ],
+      "max_code_lines": 120,
+      "max_code_chars": 6000,
+      "min_summary_words": 3,
+      "max_summary_words": 60,
+      "max_item_words": 40,
+      "max_target_words": 220,
+      "max_ast_tokens": 96,
+      "workers": 6
+    },
+    "split": {
+      "ratios": {
+        "train": 0.8,
+        "validation": 0.1,
+        "test": 0.1
+      },
+      "source_order": [
+        "ast_corpus",
+        "code2doc",
+        "distilkaggle",
+        "codesearchnet"
+      ],
+      "seed": 42
+    }
+  },
+  "totals": {
+    "original_examples": 503138,
+    "valid_examples": 445054,
+    "removed_examples": 58084,
+    "duplicates": 1534,
+    "examples_per_split": {
+      "train": 355364,
+      "validation": 44860,
+      "test": 44830
+    },
+    "valid_examples_per_language": {
+      "python": 445054
+    },
+    "original_examples_per_language": {
+      "python": 493387,
+      "java": 8200,
+      "typescript": 852,
+      "javascript": 536,
+      "cpp": 163
+    },
+    "repository_groups": 13150,
+    "repository_overlap_between_splits": {
+      "train&validation": 0,
+      "train&test": 0,
+      "validation&test": 0
+    }
+  },
+  "quality_per_split": {
+    "train": {
+      "examples": 355364,
+      "target_words": {
+        "min": 1,
+        "mean": 26.97,
+        "median": 17,
+        "p95": 79,
+        "max": 220
+      },
+      "summary_words": {
+        "min": 3,
+        "mean": 18.72,
+        "median": 11,
+        "p95": 58,
+        "max": 1607
+      },
+      "code_lines": {
+        "min": 2,
+        "mean": 15.96,
+        "median": 10,
+        "p95": 50,
+        "max": 120
+      },
+      "pct_with_params_section": 29.99,
+      "pct_with_returns_section": 23.12,
+      "pct_with_raises_section": 3.45,
+      "mean_param_coverage_pct": 32.72,
+      "pct_returning_functions_with_returns_doc": 30.63,
+      "docstring_styles": {
+        "google": 49991,
+        "numpy": 27311,
+        "plain": 216071,
+        "sphinx": 61991
+      },
+      "kinds": {
+        "class": 2997,
+        "function": 130938,
+        "method": 221429
+      }
+    },
+    "validation": {
+      "examples": 44860,
+      "target_words": {
+        "min": 3,
+        "mean": 24.9,
+        "median": 16,
+        "p95": 71,
+        "max": 219
+      },
+      "summary_words": {
+        "min": 3,
+        "mean": 17.34,
+        "median": 10,
+        "p95": 52,
+        "max": 498
+      },
+      "code_lines": {
+        "min": 2,
+        "mean": 15.26,
+        "median": 10,
+        "p95": 47,
+        "max": 120
+      },
+      "pct_with_params_section": 27.29,
+      "pct_with_returns_section": 20.35,
+      "pct_with_raises_section": 2.87,
+      "mean_param_coverage_pct": 29.96,
+      "pct_returning_functions_with_returns_doc": 26.21,
+      "docstring_styles": {
+        "google": 4328,
+        "numpy": 4111,
+        "plain": 28630,
+        "sphinx": 7791
+      },
+      "kinds": {
+        "class": 205,
+        "function": 17495,
+        "method": 27160
+      }
+    },
+    "test": {
+      "examples": 44830,
+      "target_words": {
+        "min": 3,
+        "mean": 25.8,
+        "median": 16,
+        "p95": 75,
+        "max": 219
+      },
+      "summary_words": {
+        "min": 3,
+        "mean": 17.72,
+        "median": 10,
+        "p95": 55,
+        "max": 848
+      },
+      "code_lines": {
+        "min": 2,
+        "mean": 14.89,
+        "median": 10,
+        "p95": 46,
+        "max": 120
+      },
+      "pct_with_params_section": 29.21,
+      "pct_with_returns_section": 22.16,
+      "pct_with_raises_section": 3.05,
+      "mean_param_coverage_pct": 32.03,
+      "pct_returning_functions_with_returns_doc": 28.78,
+      "docstring_styles": {
+        "google": 4340,
+        "numpy": 4259,
+        "plain": 27856,
+        "sphinx": 8375
+      },
+      "kinds": {
+        "class": 238,
+        "function": 17933,
+        "method": 26659
+      }
+    }
+  },
+  "sources": {
+    "ast_corpus": {
+      "available": true,
+      "unavailable_reason": null,
+      "original_examples": 34537,
+      "valid_examples": 30848,
+      "removed_examples": 3689,
+      "duplicates": 587,
+      "removed_by_reason": {
+        "trivial_code": 1609,
+        "doc_stripped_references": 722,
+        "summary_too_short": 640,
+        "duplicate_within_source": 587,
+        "unparsable_code": 125,
+        "doc_contains_url_or_html": 6
+      },
+      "original_examples_per_language": {
+        "python": 34537
+      },
+      "splits": {
+        "train": 24641,
+        "validation": 3052,
+        "test": 3155
+      },
+      "repositories": 18,
+      "repositories_per_split": {
+        "train": 10,
+        "validation": 5,
+        "test": 3
+      },
+      "quality": {
+        "examples": 30848,
+        "target_words": {
+          "min": 3,
+          "mean": 26.28,
+          "median": 17,
+          "p95": 76,
+          "max": 189
+        },
+        "summary_words": {
+          "min": 3,
+          "mean": 18.01,
+          "median": 11,
+          "p95": 55,
+          "max": 191
+        },
+        "code_lines": {
+          "min": 2,
+          "mean": 8.35,
+          "median": 6,
+          "p95": 22,
+          "max": 55
+        },
+        "pct_with_params_section": 26.99,
+        "pct_with_returns_section": 18.81,
+        "pct_with_raises_section": 3.5,
+        "mean_param_coverage_pct": 33.65,
+        "pct_returning_functions_with_returns_doc": 26.31,
+        "docstring_styles": {
+          "google": 6604,
+          "numpy": 4146,
+          "plain": 19880,
+          "sphinx": 218
+        },
+        "kinds": {
+          "class": 3440,
+          "function": 11764,
+          "method": 15644
+        }
+      },
+      "provenance": {
+        "hf_id": "Mir-2002/python_code_docstring_ast_corpus",
+        "revision": "d53ce635a79ac74a08e919c67f753c16357d92d6",
+        "license": "not declared on the dataset card (no license field); code from 26 upstream repos under their own licenses",
+        "raw_dir": "data/raw/python-code-docstring-ast-corpus",
+        "files": [
+          {
+            "path": "preprocessing_stats.json",
+            "bytes": 649
+          },
+          {
+            "path": "test.json",
+            "bytes": 5131232
+          },
+          {
+            "path": "train.json",
+            "bytes": 23752392
+          },
+          {
+            "path": "val.json",
+            "bytes": 5198365
+          }
+        ]
+      }
+    },
+    "code2doc": {
+      "available": true,
+      "unavailable_reason": null,
+      "original_examples": 13358,
+      "valid_examples": 2583,
+      "removed_examples": 10775,
+      "duplicates": 854,
+      "removed_by_reason": {
+        "excluded_incompatible_language": 9751,
+        "duplicate_of_ast_corpus": 853,
+        "doc_contains_url_or_html": 106,
+        "summary_too_short": 36,
+        "trivial_code": 20,
+        "doc_stripped_references": 4,
+        "doc_too_long": 3,
+        "duplicate_within_source": 1,
+        "non_english": 1
+      },
+      "original_examples_per_language": {
+        "java": 8200,
+        "python": 3607,
+        "typescript": 852,
+        "javascript": 536,
+        "cpp": 163
+      },
+      "splits": {
+        "train": 1424,
+        "validation": 646,
+        "test": 513
+      },
+      "repositories": 10,
+      "repositories_per_split": {
+        "train": 7,
+        "validation": 1,
+        "test": 2
+      },
+      "quality": {
+        "examples": 2583,
+        "target_words": {
+          "min": 3,
+          "mean": 53.11,
+          "median": 46,
+          "p95": 126,
+          "max": 202
+        },
+        "summary_words": {
+          "min": 3,
+          "mean": 23.08,
+          "median": 14,
+          "p95": 68,
+          "max": 216
+        },
+        "code_lines": {
+          "min": 2,
+          "mean": 22.22,
+          "median": 17,
+          "p95": 62,
+          "max": 105
+        },
+        "pct_with_params_section": 75.34,
+        "pct_with_returns_section": 65.12,
+        "pct_with_raises_section": 6.54,
+        "mean_param_coverage_pct": 80.95,
+        "pct_returning_functions_with_returns_doc": 74.97,
+        "docstring_styles": {
+          "google": 507,
+          "numpy": 1090,
+          "plain": 291,
+          "sphinx": 695
+        },
+        "kinds": {
+          "function": 1303,
+          "method": 1280
+        }
+      },
+      "provenance": {
+        "hf_id": "kaanrkaraman/code2doc",
+        "revision": "6dce42c9807563904ffdf0b95545bfaaf49140e5",
+        "license": "cc-by-4.0 (dataset card) - attribution required",
+        "raw_dir": "data/raw/code2doc",
+        "files": [
+          {
+            "path": "data/test-00000-of-00001.parquet",
+            "bytes": 859741
+          },
+          {
+            "path": "data/train-00000-of-00001.parquet",
+            "bytes": 6511441
+          },
+          {
+            "path": "data/val-00000-of-00001.parquet",
+            "bytes": 856812
+          }
+        ]
+      }
+    },
+    "distilkaggle": {
+      "available": false,
+      "unavailable_reason": "no DistilKaggle file in C:\\Users\\PC\\Desktop\\Projet agent documentation\\data\\raw\\distilkaggle (dataset not on the Hugging Face Hub; optional)",
+      "original_examples": 0,
+      "valid_examples": 0,
+      "removed_examples": 0,
+      "duplicates": 0,
+      "removed_by_reason": {},
+      "original_examples_per_language": {},
+      "splits": {
+        "train": 0,
+        "validation": 0,
+        "test": 0
+      },
+      "repositories": 0,
+      "repositories_per_split": {
+        "train": 0,
+        "validation": 0,
+        "test": 0
+      },
+      "quality": null,
+      "provenance": {
+        "hf_id": null,
+        "revision": null,
+        "license": "check the Zenodo record of the files you provide",
+        "raw_dir": "data/raw/distilkaggle",
+        "files": []
+      }
+    },
+    "codesearchnet": {
+      "available": true,
+      "unavailable_reason": null,
+      "original_examples": 455243,
+      "valid_examples": 411623,
+      "removed_examples": 43620,
+      "duplicates": 93,
+      "removed_by_reason": {
+        "doc_contains_url_or_html": 14689,
+        "summary_too_short": 14352,
+        "unparsable_code": 4483,
+        "code_too_long": 4293,
+        "non_english": 3284,
+        "doc_too_long": 955,
+        "doc_stripped_references": 820,
+        "trivial_code": 559,
+        "duplicate_of_ast_corpus": 70,
+        "placeholder_doc": 70,
+        "missing_docstring": 21,
+        "duplicate_of_code2doc": 12,
+        "duplicate_within_source": 11,
+        "invalid_unicode": 1
+      },
+      "original_examples_per_language": {
+        "python": 455243
+      },
+      "splits": {
+        "train": 329299,
+        "validation": 41162,
+        "test": 41162
+      },
+      "repositories": 13130,
+      "repositories_per_split": {
+        "train": 5668,
+        "validation": 3714,
+        "test": 3748
+      },
+      "quality": {
+        "examples": 411623,
+        "target_words": {
+          "min": 1,
+          "mean": 26.51,
+          "median": 17,
+          "p95": 77,
+          "max": 220
+        },
+        "summary_words": {
+          "min": 3,
+          "mean": 18.48,
+          "median": 11,
+          "p95": 58,
+          "max": 1607
+        },
+        "code_lines": {
+          "min": 2,
+          "mean": 16.3,
+          "median": 11,
+          "p95": 51,
+          "max": 120
+        },
+        "pct_with_params_section": 29.55,
+        "pct_with_returns_section": 22.78,
+        "pct_with_raises_section": 3.32,
+        "mean_param_coverage_pct": 31.96,
+        "pct_returning_functions_with_returns_doc": 29.92,
+        "docstring_styles": {
+          "google": 51548,
+          "numpy": 30445,
+          "plain": 252386,
+          "sphinx": 77244
+        },
+        "kinds": {
+          "function": 153299,
+          "method": 258324
+        }
+      },
+      "provenance": {
+        "hf_id": "khemprogrammer/code-search-net-python",
+        "revision": "main",
+        "license": "apache-2.0 (dataset card); upstream code from permissively licensed GitHub repositories",
+        "raw_dir": "data/raw/code-search-net-python",
+        "files": [
+          {
+            "path": "data/train-00000-of-00004-ee77a7de79eb2ab2.parquet",
+            "bytes": 155020582
+          },
+          {
+            "path": "data/train-00001-of-00004-648b3bede2edf6e6.parquet",
+            "bytes": 139397785
+          },
+          {
+            "path": "data/train-00002-of-00004-1dfd72b171e6b205.parquet",
+            "bytes": 153285142
+          },
+          {
+            "path": "data/train-00003-of-00004-184ab6d0e3c690b1.parquet",
+            "bytes": 151134399
+          },
+          {
+            "path": "download_manifest.json",
+            "bytes": 724
+          }
+        ],
+        "downloaded_at": "2026-12-08T11:03:18+00:00"
+      }
+    }
+  }
+}

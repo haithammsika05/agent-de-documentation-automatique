@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert, Empty, ErrorAlert, Spinner } from "@/components/ui/feedback";
 import { CodeBlock, Markdown, PageHeader, RequireProject, Tabs } from "@/components/ui/misc";
-import { api, type LlmStatus } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { useTheme } from "@/lib/theme-context";
 import { useToast } from "@/lib/toast-context";
@@ -54,13 +54,10 @@ function ArchView({ projectId }: { projectId: string }) {
   const { theme } = useTheme();
   const toast = useToast();
   const { data, error, loading, reload } = useApi<Arch>(`/api/projects/${projectId}/architecture`);
-  const llmStatus = useApi<LlmStatus>("/api/llm/status");
   const [tab, setTab] = useState<"mermaid" | "graph" | "explanation">("mermaid");
   const [focus, setFocus] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [svgOutput, setSvgOutput] = useState<string>("");
-  const [aiText, setAiText] = useState<string | null>(null);
-  const [aiError, setAiError] = useState<string | null>(null);
 
   const layerColor = useMemo(() => {
     const m: Record<string, string> = {};
@@ -151,34 +148,6 @@ function ArchView({ projectId }: { projectId: string }) {
     }
   };
 
-  const generateAiSummary = async () => {
-    if (!data || !llmStatus.data) return;
-    setBusy("ai");
-    setAiError(null);
-    const context = [
-      `Couches: ${Object.entries(data.layers).map(([k, v]) => `${k} (${v.length} modules)`).join(", ")}`,
-      `Points d'entrée: ${data.entry_points.join(", ") || "aucun"}`,
-      `Modules pivots: ${data.hubs.join(", ") || "aucun"}`,
-      `Flux entre couches: ${data.layer_flows.map((f) => `${f.from} -> ${f.to} (${f.count})`).join("; ") || "aucun"}`,
-      `Explication statique:\n${data.explanation}`,
-    ].join("\n");
-    try {
-      const res = await api.post<{ text: string }>("/api/llm/test", {
-        model: llmStatus.data.selected_model,
-        task: "free",
-        language: "python",
-        code: context,
-        prompt: "En français, explique clairement l'architecture de ce projet logiciel (rôle des couches, modules principaux et flux de communication) sans inventer aucun fichier.",
-      });
-      setAiText(res.text);
-      toast.success("Explication IA générée");
-    } catch (e) {
-      setAiError((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
-  };
-
   if (loading && !data) return <Spinner label="Chargement de l'architecture…" />;
   if (error) return <ErrorAlert error={error} />;
   if (!data) return null;
@@ -258,36 +227,11 @@ function ArchView({ projectId }: { projectId: string }) {
       )}
 
       {tab === "explanation" && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6">
           <Card>
             <CardHeader title="Architecture détectée (analyse statique)" />
             <CardBody>
               <Markdown>{data.explanation}</Markdown>
-            </CardBody>
-          </Card>
-          <Card>
-            <CardHeader
-              title="Explication textuelle par IA (Ollama)"
-              description={
-                llmStatus.data?.reachable
-                  ? `Modèle : ${llmStatus.data.selected_model}`
-                  : "Ollama hors ligne — démarrez Ollama pour générer une synthèse textuelle."
-              }
-              actions={
-                <Button size="sm" onClick={generateAiSummary} loading={busy === "ai"} disabled={!llmStatus.data?.reachable}>
-                  <Sparkles /> Générer avec l'IA
-                </Button>
-              }
-            />
-            <CardBody className="space-y-3">
-              <ErrorAlert error={aiError} />
-              {aiText ? (
-                <Markdown>{aiText}</Markdown>
-              ) : (
-                <Alert tone="info">
-                  Cliquez sur « Générer avec l'IA » pour obtenir une synthèse narrative basée uniquement sur les couches et modules détectés.
-                </Alert>
-              )}
             </CardBody>
           </Card>
         </div>

@@ -354,7 +354,7 @@ export default function DatasetTraining() {
           <Field label="Modèle utilisé pour générer la documentation" className="max-w-md">
             <Select value={mode} onChange={async (e) => { await setMode.run(e.target.value); settings.reload(); notify("success", "Mode de génération mis à jour"); }}>
               <option value="static">static — analyse statique seule</option>
-              <option value="ollama">ollama — modèle Ollama</option>
+              <option value="docgen">docgen — Transformer entraîné from scratch</option>
               <option value="local_base" disabled={!m?.base.available}>local_base — Qwen2.5-Coder-0.5B d'origine</option>
               <option value="finetuned" disabled={!m?.finetuned.available}>finetuned — Qwen2.5-Coder-0.5B fine-tuné</option>
             </Select>
