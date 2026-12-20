@@ -240,15 +240,6 @@ def parse_endpoint_doc(md: str) -> dict[str, Any]:
     }
 
 
-def parse_class_doc(md: str) -> dict[str, Any]:
-    name = re.search(r"^#+\s*\w+\s+`([^`]+)`", md, re.M)
-    return {
-        "name": name.group(1) if name else None,
-        "methods": [_strip_code(r[0]) for r in _table_after(md, "Methods") if r],
-        "attributes": [_strip_code(r[0]) for r in _table_after(md, "Attributes") if r],
-    }
-
-
 def has_valid_markdown_structure(md: str) -> bool:
     """Minimal format check: a heading, no unbalanced code fences, well-formed tables."""
     if not re.search(r"^#{1,6}\s+\S", md, re.M):

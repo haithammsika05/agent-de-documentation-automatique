@@ -52,21 +52,6 @@ def import_zip(db: Session, filename: str, content: bytes, name: str | None = No
     return proj
 
 
-def import_local_folder(db: Session, folder: Path, name: str | None = None) -> Project:
-    """Register a copy of a local folder (used for demos/tests). The copy is analysed, never executed."""
-    folder = folder.resolve()
-    if not folder.is_dir():
-        raise FileNotFoundError(folder)
-    pid = uuid.uuid4().hex[:12]
-    dest = project_dir(pid) / "source" / folder.name
-    shutil.copytree(folder, dest, ignore=shutil.ignore_patterns("node_modules", ".git", ".venv", "__pycache__"))
-    proj = Project(id=pid, name=name or folder.name, source_type="local", root_path=str(dest))
-    db.add(proj)
-    db.commit()
-    log_event(db, "import", f"Project '{proj.name}' imported from local folder", pid)
-    return proj
-
-
 def get_project(db: Session, project_id: str) -> Project:
     proj = db.get(Project, project_id)
     if proj is None:

@@ -2,7 +2,6 @@ import {
   BookOpenText,
   Bot,
   Boxes,
-  BrainCircuit,
   Code2,
   FolderKanban,
   FolderTree,
@@ -34,8 +33,7 @@ export const NAV = [
   { to: "/analysis", label: "Analyse du code", icon: Code2, group: "Projet actif" },
   { to: "/architecture", label: "Architecture du projet", icon: Network, group: "Projet actif" },
   { to: "/documentation", label: "Documentation générée", icon: BookOpenText, group: "Projet actif" },
-  { to: "/assistant", label: "Modèles entraînés", icon: Bot, group: "Intelligence Artificielle" },
-  { to: "/training", label: "Dataset & Entraînement", icon: BrainCircuit, group: "Intelligence Artificielle" },
+  { to: "/assistant", label: "Modèle IA entraîné", icon: Bot, group: "Intelligence Artificielle" },
   { to: "/history", label: "Historique", icon: History, group: "Système" },
   { to: "/settings", label: "Paramètres", icon: Settings, group: "Système" },
 ];

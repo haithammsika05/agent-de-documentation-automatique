@@ -1,9 +1,7 @@
 """DocumentationGenerator: produces every documentation artefact for an analysed project.
 
-Modes (every model is trained in this project and runs locally, no Ollama / external API): ``static``
-(analysis only), ``docgen`` (encoder-decoder Transformer trained from scratch in training/docgen, no pretrained
-LLM - the default), ``finetuned`` (Qwen2.5-Coder-0.5B + the LoRA adapter fine-tuned on CodeSearchNet-Python),
-``local_base`` (the same Qwen model without the adapter, for comparison). Results are *proposals*: they are stored in the DB and
+Modes: ``docgen`` (the default: encoder-decoder Transformer trained from scratch in training/docgen, run
+locally, no pretrained LLM and no external API) and ``static`` (analysis only). Results are *proposals*: they are stored in the DB and
 in ``data/outputs/<project>``; they are written into the project only through ``apply_documents``
 after validation, with a backup of the previous files.
 """
@@ -35,7 +33,7 @@ from app.generators.markdown import (
 from app.generators.openapi import build_openapi, to_json, to_yaml, validate_openapi
 from app.generators.readme import generate_readme, merge_readme, unified_diff
 from app.services.history import log_event, runtime_settings
-from app.services.llm_documenter import DocGenDocumenter, LocalDocumenter, code_excerpt
+from app.services.llm_documenter import DocGenDocumenter, code_excerpt
 from app.services.local_model_service import availability as local_availability
 from app.services.project_service import get_project, latest_analysis
 
@@ -65,25 +63,16 @@ def generate_documents(db: Session, project_id: str, mode: str | None = None, ma
     a = analysis_row.result
     rt = runtime_settings(db)
     mode = mode or rt["generation_mode"]
-    if mode not in {"static", "local_base", "finetuned", "docgen"}:
+    if mode not in {"static", "docgen"}:
         raise ValueError(f"Unknown generation mode: {mode}")
     model_name = None
-    documenter: LocalDocumenter | DocGenDocumenter | None = None
+    documenter: DocGenDocumenter | None = None
     warnings: list[str] = []
     local = local_availability()
     if mode == "docgen":
-        # DocGen: encoder-decoder Transformer trained from scratch (no pretrained LLM, no Ollama)
         if not local["docgen"]:
             raise ValueError("No DocGen model in models/docgen: run python -m training.docgen.train.")
         documenter = DocGenDocumenter()
-        model_name = documenter.model
-    elif mode in ("local_base", "finetuned"):
-        # local Qwen2.5-Coder-0.5B: original weights, or + the LoRA adapter fine-tuned on CodeSearchNet-Python
-        if not local["base"]:
-            raise ValueError("The local base model is not downloaded (models/base).")
-        if mode == "finetuned" and not local["finetuned"]:
-            raise ValueError("No validated LoRA adapter in models/finetuned: run python -m training.scripts.train.")
-        documenter = LocalDocumenter(finetuned=mode == "finetuned")
         model_name = documenter.model
     budget = max_llm_items if max_llm_items is not None else rt["max_llm_items"]
     root = Path(a["root"])

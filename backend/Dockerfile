@@ -9,6 +9,7 @@ COPY backend/app backend/app
 COPY training/__init__.py training/__init__.py
 COPY training/config.yaml training/config.yaml
 COPY training/scripts training/scripts
+COPY training/docgen training/docgen
 RUN mkdir -p backend/data data models reports training/logs
 EXPOSE 8000
 CMD ["python", "-m", "uvicorn", "app.main:app", "--app-dir", "backend", "--host", "0.0.0.0", "--port", "8000"]

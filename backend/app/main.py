@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.database.session import init_db
-from app.routes import dataset, documentation, drift, evaluation, llm, projects, system, training
+from app.routes import documentation, drift, llm, projects, system
 from app.services.watcher import watcher_manager
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -28,8 +28,8 @@ async def lifespan(_: FastAPI):
 
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan,
-              description="Static-analysis-first documentation agent with its own trained models (DocGen from scratch, LoRA fine-tune).")
+              description="Static-analysis-first documentation agent with its own model, DocGen, trained from scratch.")
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
                    allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
-for module in (system, projects, documentation, drift, llm, dataset, training, evaluation):
+for module in (system, projects, documentation, drift, llm):
     app.include_router(module.router)

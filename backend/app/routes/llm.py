@@ -1,7 +1,7 @@
-"""Local models trained in this project: availability, default generation mode, playground, run log.
+"""DocGen, the model trained in this project: availability, default generation mode, playground, run log.
 
-No Ollama and no external LLM API: DocGen (Transformer trained from scratch) and the Qwen2.5-Coder-0.5B LoRA
-adapter fine-tuned on CodeSearchNet are loaded in-process from models/.
+DocGen (encoder-decoder Transformer trained from scratch) is loaded in-process from models/docgen; no external
+LLM API is used.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from app.database.session import get_db
 from app.generators.markdown import render_function_doc
 from app.schemas.api import LLMSelectRequest, LLMTestRequest
 from app.services.history import log_event, runtime_settings, update_runtime_settings
-from app.services.llm_documenter import DocGenDocumenter, LocalDocumenter
+from app.services.llm_documenter import DocGenDocumenter
 from app.services.local_model_service import availability as local_availability
 
 router = APIRouter(prefix="/api/llm", tags=["llm"])
@@ -26,15 +26,11 @@ EXT = {"python": "py", "javascript": "js", "typescript": "ts", "java": "java"}
 
 
 def local_models() -> list[dict]:
-    """The project's own models, with whether their weights are present in models/."""
+    """The project's own model, with whether its weights are present in models/."""
     av = local_availability()
     return [
         {"id": "docgen:scratch", "mode": "docgen", "available": av["docgen"],
          "label": "DocGen — Transformer entraîné from scratch", "path": "models/docgen"},
-        {"id": "local:finetuned", "mode": "finetuned", "available": av["base"] and av["finetuned"],
-         "label": f"{av['base_model']} + adaptateur LoRA (CodeSearchNet)", "path": "models/finetuned"},
-        {"id": "local:base", "mode": "local_base", "available": av["base"],
-         "label": f"{av['base_model']} d'origine (comparaison)", "path": "models/base"},
     ]
 
 
@@ -74,7 +70,7 @@ def test(body: LLMTestRequest, db: Session = Depends(get_db)):
     if not fns:
         raise HTTPException(400, "No function or method found in the code.")
     fn = fns[0]
-    documenter = DocGenDocumenter() if body.model == "docgen:scratch" else LocalDocumenter(finetuned=body.model == "local:finetuned")
+    documenter = DocGenDocumenter()
     desc = documenter.describe_function(fn, body.language, body.code)
     db.add(LLMRun(model=body.model, task="playground_function", prompt_chars=len(body.code), duration_ms=desc.duration_ms,
                   success=0 if desc.error else 1, error=desc.error))

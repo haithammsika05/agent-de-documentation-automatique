@@ -31,7 +31,7 @@ interface DashboardData {
   languages: Record<string, number>;
   recent_projects: { id: string; name: string; status: string; doc_score: number | null; updated_at: string }[];
   watching: string[];
-  generator: { mode: string; docgen_available: boolean; finetuned_available: boolean; base_model: string };
+  generator: { mode: string; docgen_available: boolean };
   events: { kind: string; message: string; created_at: string; project_id: string | null }[];
 }
 
@@ -139,10 +139,6 @@ export default function Dashboard() {
             <Row
               label="DocGen (from scratch)"
               value={data.generator.docgen_available ? <Badge tone="green">entraîné</Badge> : <Badge tone="amber">non entraîné</Badge>}
-            />
-            <Row
-              label="LoRA fine-tuné"
-              value={data.generator.finetuned_available ? <Badge tone="green">validé</Badge> : <Badge tone="amber">aucun</Badge>}
             />
             <Row label="Mode par défaut" value={<Badge tone="violet">{data.generator.mode}</Badge>} />
             <Row label="Appels journalisés" value={data.llm_runs} />

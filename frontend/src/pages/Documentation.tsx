@@ -116,8 +116,6 @@ function DocsView({ projectId }: { projectId: string }) {
             <Field label="Mode de génération">
               <Select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
                 <option value="docgen">DocGen — Transformer entraîné from scratch</option>
-                <option value="finetuned">Qwen2.5-Coder-0.5B + LoRA entraîné (CodeSearchNet)</option>
-                <option value="local_base">Qwen2.5-Coder-0.5B d'origine (comparaison)</option>
                 <option value="static">Statique uniquement (sans modèle)</option>
               </Select>
             </Field>

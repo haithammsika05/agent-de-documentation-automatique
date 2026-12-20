@@ -33,38 +33,17 @@ def code_excerpt(source: str | None, start: int, end: int, max_lines: int = 80) 
     return "\n".join(lines[:max_lines])
 
 
-class LocalDocumenter:
-    """Documentation component backed by the local Qwen2.5-Coder-0.5B model, original or fine-tuned on
-    CodeSearchNet-Python.
+class _ObjectDocumenter:
+    """Shared logic: classes (and their methods), modules, endpoint handlers and the project summary are
+    described from the code of each object.  Subclasses implement ``_describe``."""
 
-    The model was trained on *function -> one-sentence description* pairs, so it only writes descriptions of
-    Python code it is shown (functions, methods, classes, modules, endpoint handlers).  Every technical fact
-    (signatures, parameters, types, endpoints) still comes from static analysis, and the README / project
-    description is composed from the module descriptions it produced - fine-tuning on function-level data does
-    not teach repository-level README writing.
-    """
+    model = ""
 
-    def __init__(self, finetuned: bool) -> None:
-        self.finetuned = finetuned
-        self.model = "local:finetuned" if finetuned else "local:base"
+    def __init__(self) -> None:
         self.module_summaries: list[tuple[str, str]] = []
 
     def _describe(self, code: str, instruction: str | None = None) -> LLMDescriptions:
-        import textwrap
-
-        from app.services.local_model_service import get_summarizer
-        from training.scripts.preprocess import clean_code
-
-        out = LLMDescriptions()
-        try:
-            summarizer, use_adapter = get_summarizer(self.finetuned)
-            prepared, _ = clean_code(textwrap.dedent(code))  # same input format as training (docstring removed)
-            text, sec = summarizer.generate(prepared or code, use_adapter=use_adapter, instruction=instruction)
-            out.duration_ms = round(sec * 1000, 1)
-            out.summary = _clean(text)
-        except Exception as exc:  # model missing, out of memory ... -> static fallback
-            out.error = f"{type(exc).__name__}: {exc}"
-        return out
+        raise NotImplementedError
 
     def describe_function(self, fn: dict, language: str, code: str) -> LLMDescriptions:
         if language != "python" or not code.strip():
@@ -115,7 +94,7 @@ def _section_items(body: str | None) -> dict[str, str]:
     return out
 
 
-class DocGenDocumenter(LocalDocumenter):
+class DocGenDocumenter(_ObjectDocumenter):
     """Documentation component backed by DocGen, the encoder-decoder Transformer trained from scratch in this
     project (training/docgen) on CodeSearchNet + Code2Doc + the Python Code Docstring AST Corpus.
 
@@ -126,7 +105,7 @@ class DocGenDocumenter(LocalDocumenter):
     """
 
     def __init__(self) -> None:
-        super().__init__(finetuned=False)
+        super().__init__()
         self.model = "docgen:scratch"
 
     def _generate(self, code: str) -> tuple[dict | None, LLMDescriptions]:

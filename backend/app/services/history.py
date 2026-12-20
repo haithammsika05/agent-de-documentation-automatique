@@ -18,7 +18,7 @@ def log_event(db: Session, kind: str, message: str, project_id: str | None = Non
     return ev
 
 
-GENERATION_MODES = {"static", "local_base", "finetuned", "docgen"}
+GENERATION_MODES = {"static", "docgen"}
 
 RUNTIME_KEYS = {
     "generation_mode": str,
@@ -38,7 +38,7 @@ def runtime_settings(db: Session) -> dict[str, Any]:
                 values[row.key] = RUNTIME_KEYS[row.key](row.value)
             except ValueError:
                 pass
-    if values["generation_mode"] not in GENERATION_MODES:  # e.g. the removed "ollama" mode stored by an old version
+    if values["generation_mode"] not in GENERATION_MODES:  # e.g. the removed "ollama" / "finetuned" / "local_base" modes
         values["generation_mode"] = s.generation_mode if s.generation_mode in GENERATION_MODES else "docgen"
     return values
 

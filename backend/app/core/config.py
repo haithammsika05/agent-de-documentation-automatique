@@ -25,13 +25,11 @@ class Settings(BaseSettings):
     max_files_per_project: int = 5000
     max_file_kb: int = 512
 
-    # Documentation is written by models trained in this project, run locally (no Ollama, no external API):
-    # docgen = Transformer trained from scratch (default), finetuned = Qwen2.5-Coder-0.5B + our LoRA adapter,
-    # local_base = the same Qwen model without the adapter (comparison), static = analysis only.
-    generation_mode: str = "docgen"  # static | local_base | finetuned | docgen
+    # docgen = DocGen, the Transformer trained from scratch in this project, run locally (default);
+    # static = analysis only.
+    generation_mode: str = "docgen"  # static | docgen
 
     training_dir: Path = ROOT_DIR / "training"
-    training_config: Path = ROOT_DIR / "training" / "config.yaml"  # dataset + fine-tuning configuration
     models_dir: Path = ROOT_DIR / "models"
     reports_dir: Path = ROOT_DIR / "reports"
 

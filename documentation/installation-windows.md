@@ -18,11 +18,10 @@ powershell -ExecutionPolicy Bypass -File scripts\start.ps1
 ```
 This opens two windows: the backend on http://127.0.0.1:8000 (interactive API docs at `/docs`) and the frontend on http://localhost:5173. You can also start each one on its own with `scripts\start-backend.ps1` and `scripts\start-frontend.ps1`.
 
-## 3. Models
-Documentation is written by the models trained in this project, loaded by the backend (no Ollama, no external API):
-`docgen` (default, Transformer trained from scratch, `models/docgen/`) and `finetuned` (Qwen2.5-Coder-0.5B + LoRA,
-`models/finetuned/`). Train DocGen with `.\.venv\Scripts\python -m training.docgen.train` (see
-[docgen-pipeline.md](docgen-pipeline.md)). The mode is chosen in **Settings** or **Modèles entraînés**.
+## 3. Model
+Documentation is written by DocGen, the Transformer trained from scratch in this project (`models/docgen/`), loaded
+by the backend (no external API). Train it with the commands of section 6 (see [docgen-pipeline.md](docgen-pipeline.md)).
+The mode (`docgen` or `static`) is chosen in **Settings** or **Modèle IA entraîné**.
 
 ## 4. Tests
 ```powershell
@@ -35,20 +34,20 @@ docker compose up --build
 ```
 The frontend is then at http://localhost:8080.
 
-## 6. Dataset and fine-tuning (CPU works, a GPU is much faster)
+## 6. DocGen dataset and training (CPU works, a GPU is much faster)
 ```powershell
-.\.venv\Scripts\pip install -r trainingequirements-training.txt
+.\.venv\Scripts\pip install -r training\requirements-training.txt
 ```
 ```powershell
 .\.venv\Scripts\python -m training.scripts.download_dataset
 ```
 ```powershell
-.\.venv\Scripts\python -m training.scripts.preprocess
+.\.venv\Scripts\python -m training.docgen.prepare
 ```
 ```powershell
-.\.venv\Scripts\python -m training.scripts.train
+.\.venv\Scripts\python -m training.docgen.train
 ```
 ```powershell
-.\.venv\Scripts\python -m training.scripts.evaluate
+.\.venv\Scripts\python -m training.docgen.evaluate
 ```
-The dataset (about 600 MB) and the base model (about 1 GB) are downloaded once. See [dataset.md](dataset.md), [training.md](training.md) and [evaluation.md](evaluation.md). The same steps can be started from the **Dataset & Entraînement** page.
+The raw datasets (about 700 MB) are downloaded once. See [docgen-pipeline.md](docgen-pipeline.md).

@@ -1,5 +1,5 @@
-# docker compose up --build   -> backend + frontend. Documentation is written by the models trained in this
-# project (models/docgen from scratch, models/finetuned LoRA), loaded by the backend: no Ollama, no external API.
+# docker compose up --build   -> backend + frontend. Documentation is written by the model trained in this
+# project (models/docgen, trained from scratch), loaded by the backend: no external API.
 services:
   backend:
     build:
@@ -13,7 +13,7 @@ services:
     volumes:
       - backend-data:/app/backend/data
       - ./data:/app/data        # CodeSearchNet-Python (raw + processed)
-      - ./models:/app/models    # DocGen (from scratch), base model + fine-tuned LoRA adapter
+      - ./models:/app/models    # DocGen (trained from scratch)
       - ./reports:/app/reports  # dataset statistics, training and evaluation reports
     ports:
       - "8000:8000"

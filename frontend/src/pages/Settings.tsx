@@ -85,7 +85,7 @@ export default function SettingsPage() {
             <CardHeader
               title="Modèle de génération"
               icon={<Server />}
-              description="Modèles entraînés dans ce projet, exécutés localement par le backend (aucun Ollama, aucune API externe)."
+              description="DocGen, le modèle entraîné dans ce projet, exécuté localement par le backend (aucune API externe)."
               actions={
                 <Button size="sm" onClick={save} loading={busy === "save"}>
                   <Save /> Enregistrer
@@ -96,8 +96,6 @@ export default function SettingsPage() {
               <Field label="Mode de génération par défaut">
                 <Select value={form.generation_mode} onChange={(e) => set("generation_mode", e.target.value as RuntimeSettings["generation_mode"])}>
                   <option value="docgen">docgen (Transformer entraîné from scratch, sans LLM pré-entraîné)</option>
-                  <option value="finetuned">finetuned (Qwen2.5-Coder-0.5B + LoRA entraîné sur CodeSearchNet)</option>
-                  <option value="local_base">local_base (Qwen2.5-Coder-0.5B d'origine, comparaison)</option>
                   <option value="static">static (analyse statique uniquement)</option>
                 </Select>
               </Field>

@@ -1,0 +1,120 @@
+{
+  "created_at": "2026-12-20T21:12:35+00:00",
+  "model_dir": "C:\\Users\\PC\\Desktop\\Projet agent documentation\\models\\docgen",
+  "decoding": "greedy",
+  "test_examples": 2300,
+  "test_repositories": 814,
+  "train_test_repository_overlap": 0,
+  "runtime_sec": 1357.1,
+  "overall": {
+    "loss": 3.73307,
+    "perplexity": 41.807,
+    "token_accuracy": 34.79,
+    "examples": 2300,
+    "bleu4": 1.37,
+    "rougeL": 18.96,
+    "summary_rougeL": 21.67,
+    "section_f1": {
+      "Args": 43.09,
+      "Returns": 38.32,
+      "Raises": 2.53
+    },
+    "param_name_recall": 19.13,
+    "param_name_precision_vs_signature": 79.75
+  },
+  "baseline_signature_template": {
+    "examples": 2300,
+    "bleu4": 1.37,
+    "rougeL": 20.51,
+    "summary_rougeL": 17.71,
+    "section_f1": {
+      "Args": 65.96,
+      "Returns": 0.0,
+      "Raises": 0.0
+    },
+    "param_name_recall": 98.87,
+    "param_name_precision_vs_signature": 100.0
+  },
+  "per_source": {
+    "ast_corpus": {
+      "examples": 1000,
+      "bleu4": 1.79,
+      "rougeL": 18.29,
+      "summary_rougeL": 20.45,
+      "section_f1": {
+        "Args": 48.37,
+        "Returns": 45.19,
+        "Raises": 11.11
+      },
+      "param_name_recall": 21.11,
+      "param_name_precision_vs_signature": 82.56
+    },
+    "code2doc": {
+      "examples": 300,
+      "bleu4": 0.36,
+      "rougeL": 14.9,
+      "summary_rougeL": 20.63,
+      "section_f1": {
+        "Args": 46.93,
+        "Returns": 41.32,
+        "Raises": 0.0
+      },
+      "param_name_recall": 20.96,
+      "param_name_precision_vs_signature": 83.09
+    },
+    "codesearchnet": {
+      "examples": 1000,
+      "bleu4": 1.67,
+      "rougeL": 20.84,
+      "summary_rougeL": 23.22,
+      "section_f1": {
+        "Args": 32.65,
+        "Returns": 24.54,
+        "Raises": 0.0
+      },
+      "param_name_recall": 15.65,
+      "param_name_precision_vs_signature": 73.9
+    }
+  },
+  "per_kind": {
+    "class": {
+      "examples": 81,
+      "bleu4": 0.61,
+      "rougeL": 11.56,
+      "summary_rougeL": 11.82,
+      "section_f1": {
+        "Args": 0.0,
+        "Returns": null,
+        "Raises": null
+      },
+      "param_name_recall": 0.0,
+      "param_name_precision_vs_signature": null
+    },
+    "function": {
+      "examples": 1028,
+      "bleu4": 0.78,
+      "rougeL": 16.76,
+      "summary_rougeL": 20.14,
+      "section_f1": {
+        "Args": 32.57,
+        "Returns": 26.84,
+        "Raises": 4.88
+      },
+      "param_name_recall": 14.17,
+      "param_name_precision_vs_signature": 75.55
+    },
+    "method": {
+      "examples": 1191,
+      "bleu4": 2.34,
+      "rougeL": 21.36,
+      "summary_rougeL": 23.67,
+      "section_f1": {
+        "Args": 52.87,
+        "Returns": 47.81,
+        "Raises": 0.0
+      },
+      "param_name_recall": 28.68,
+      "param_name_precision_vs_signature": 83.07
+    }
+  }
+}

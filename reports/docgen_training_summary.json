@@ -1,0 +1,139 @@
+{
+  "run_id": "docgen_long",
+  "device": "cpu",
+  "parameters": 5809152,
+  "vocab_size": 8000,
+  "train_examples": 56065,
+  "train_examples_per_source": {
+    "ast_corpus": 24641,
+    "code2doc": 1424,
+    "codesearchnet": 30000
+  },
+  "validation_examples": 3400,
+  "validation_examples_per_source": {
+    "ast_corpus": 1500,
+    "code2doc": 400,
+    "codesearchnet": 1500
+  },
+  "source_truncated_pct": 49.59,
+  "steps_per_epoch": 1753,
+  "use_ast": true,
+  "model": {
+    "d_model": 256,
+    "nhead": 4,
+    "encoder_layers": 2,
+    "decoder_layers": 2,
+    "dim_feedforward": 1024,
+    "dropout": 0.0,
+    "max_source_tokens": 192,
+    "max_target_tokens": 96
+  },
+  "created_at": "2026-12-20T05:59:00+00:00",
+  "epochs_run": 5,
+  "best_epoch": 5,
+  "best_val_loss": 3.97171,
+  "early_stopped": false,
+  "interrupted": true,
+  "interrupted_note": "process stopped during epoch 6 of 10 planned (batch ~350/1753); best checkpoint (epoch 5) promoted manually",
+  "train_runtime_sec": 29206.7,
+  "history": [
+    {
+      "epoch": 1,
+      "step": 1753,
+      "train_loss": 5.85629,
+      "val_loss": 4.67933,
+      "val_perplexity": 107.698,
+      "val_token_accuracy": 24.37,
+      "val_rougeL": 14.55,
+      "val_bleu4": 0.15,
+      "learning_rate": 0.0006884,
+      "epoch_time_sec": 4523.5,
+      "is_best": true
+    },
+    {
+      "epoch": 2,
+      "step": 3506,
+      "train_loss": 4.7685,
+      "val_loss": 4.26112,
+      "val_perplexity": 70.889,
+      "val_token_accuracy": 28.16,
+      "val_rougeL": 17.25,
+      "val_bleu4": 0.14,
+      "learning_rate": 0.00064479,
+      "epoch_time_sec": 4706.3,
+      "is_best": true
+    },
+    {
+      "epoch": 3,
+      "step": 5259,
+      "train_loss": 4.37815,
+      "val_loss": 4.09744,
+      "val_perplexity": 60.186,
+      "val_token_accuracy": 30.11,
+      "val_rougeL": 18.25,
+      "val_bleu4": 0.5,
+      "learning_rate": 0.00057309,
+      "epoch_time_sec": 4230.2,
+      "is_best": true
+    },
+    {
+      "epoch": 4,
+      "step": 7012,
+      "train_loss": 4.11756,
+      "val_loss": 3.99622,
+      "val_perplexity": 54.392,
+      "val_token_accuracy": 31.12,
+      "val_rougeL": 18.68,
+      "val_bleu4": 1.58,
+      "learning_rate": 0.00048057,
+      "epoch_time_sec": 4307.3,
+      "is_best": true
+    },
+    {
+      "epoch": 5,
+      "step": 8765,
+      "train_loss": 3.89966,
+      "val_loss": 3.97171,
+      "val_perplexity": 53.075,
+      "val_token_accuracy": 31.6,
+      "val_rougeL": 17.74,
+      "val_bleu4": 0.66,
+      "learning_rate": 0.00037659,
+      "epoch_time_sec": 11439.4,
+      "is_best": true
+    }
+  ],
+  "best_checkpoint": "C:\\Users\\PC\\Desktop\\Projet agent documentation\\training\\docgen_runs\\docgen_long\\best.pt",
+  "promoted_to": "C:\\Users\\PC\\Desktop\\Projet agent documentation\\models\\docgen",
+  "training": {
+    "use_ast": true,
+    "max_ast_words": 40,
+    "max_train_per_source": {
+      "ast_corpus": null,
+      "code2doc": null,
+      "distilkaggle": null,
+      "codesearchnet": 30000
+    },
+    "max_eval_per_source": {
+      "ast_corpus": 1500,
+      "code2doc": 400,
+      "distilkaggle": 400,
+      "codesearchnet": 1500
+    },
+    "epochs": 10,
+    "batch_size": 32,
+    "learning_rate": 0.0007,
+    "warmup_steps": 300,
+    "weight_decay": 0.01,
+    "label_smoothing": 0.1,
+    "grad_clip": 1.0,
+    "early_stopping_patience": 2,
+    "early_stopping_min_delta": 0.005,
+    "generation_eval_samples": 160,
+    "seed": 42,
+    "num_threads": null,
+    "device": "auto",
+    "runs_dir": "training/docgen_runs",
+    "best_dir": "models/docgen"
+  }
+}

@@ -30,7 +30,7 @@ from torch import nn
 
 from training.docgen import metrics as M
 from training.docgen.data import bucketed_batches, load_split
-from training.docgen.model import Codec, DocTransformer, count_parameters, load_tokenizer, pad_batch, train_tokenizer
+from training.docgen.model import Codec, DocTransformer, count_parameters, pad_batch, train_tokenizer
 from training.docgen.prepare import load_config
 from training.scripts.common import REPORTS, now, resolve, stamp, write_json
 

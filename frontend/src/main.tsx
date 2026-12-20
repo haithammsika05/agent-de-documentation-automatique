@@ -9,7 +9,6 @@ import Architecture from "@/pages/Architecture";
 import Assistant from "@/pages/Assistant";
 import CodeAnalysis from "@/pages/CodeAnalysis";
 import CodeExplorer from "@/pages/CodeExplorer";
-import DatasetTraining from "@/pages/DatasetTraining";
 import Dashboard from "@/pages/Dashboard";
 import Documentation from "@/pages/Documentation";
 import HistoryPage from "@/pages/History";
@@ -34,7 +33,6 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="/architecture" element={<Architecture />} />
                 <Route path="/documentation" element={<Documentation />} />
                 <Route path="/assistant" element={<Assistant />} />
-                <Route path="/training" element={<DatasetTraining />} />
                 <Route path="/history" element={<HistoryPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="*" element={<Dashboard />} />

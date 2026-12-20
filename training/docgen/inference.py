@@ -66,8 +66,3 @@ class DocGenerator:
         return {"text": text, "summary": sec["summary"], "args": sec["Args"], "returns": sec["Returns"],
                 "raises": sec["Raises"], "docstring": text, "name": meta["name"], "kind": meta["kind"],
                 "signature": meta["signature"], "latency_sec": round(time.perf_counter() - started, 3)}
-
-    def summarize(self, code: str) -> str:
-        """One-line description (first sentence of the generated summary)."""
-        summary = self.document(code)["summary"]
-        return summary.split(". ")[0].rstrip(".") + "." if summary else ""

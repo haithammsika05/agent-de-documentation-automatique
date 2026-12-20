@@ -12,8 +12,8 @@ import { useToast } from "@/lib/toast-context";
 import { formatDate } from "@/lib/utils";
 
 /**
- * Models trained in this project (DocGen from scratch, Qwen2.5-Coder-0.5B + LoRA), run locally by the backend.
- * No Ollama and no external LLM API: the playground documents one function with the chosen model.
+ * DocGen, the model trained from scratch in this project, run locally by the backend.
+ * No external LLM API: the playground documents one function with DocGen.
  */
 
 const SAMPLE = `def apply_discount(price: float, percent: float = 10.0) -> float:
@@ -24,8 +24,6 @@ const SAMPLE = `def apply_discount(price: float, percent: float = 10.0) -> float
 
 const MODE_LABELS: Record<GenerationMode, string> = {
   docgen: "docgen — Transformer entraîné from scratch",
-  finetuned: "finetuned — Qwen2.5-Coder-0.5B + LoRA (CodeSearchNet)",
-  local_base: "local_base — Qwen2.5-Coder-0.5B d'origine (comparaison)",
   static: "static — analyse statique uniquement",
 };
 
@@ -40,8 +38,8 @@ export default function Assistant() {
     <>
       <PageHeader
         icon={<Bot />}
-        title="Modèles IA entraînés"
-        description="Les modèles entraînés dans ce projet, exécutés localement par le backend (sans Ollama ni API externe). Testez-les sur une fonction dans le playground."
+        title="Modèle IA entraîné"
+        description="DocGen, le modèle entraîné dans ce projet, exécuté localement par le backend (sans API externe). Testez-le sur une fonction dans le playground."
         actions={
           <Button
             variant="secondary"
@@ -57,7 +55,7 @@ export default function Assistant() {
       />
 
       {status.loading && !st ? (
-        <Spinner label="Recherche des modèles entraînés…" />
+        <Spinner label="Recherche du modèle entraîné…" />
       ) : !st ? (
         <ErrorAlert error={status.error} />
       ) : (
@@ -94,7 +92,7 @@ function ModelsOverview({ st, onSaved }: { st: LlmStatus; onSaved: () => void })
   return (
     <>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Stat label="Modèles disponibles" value={`${ready} / ${st.models.length}`} icon={<BrainCircuit />} accent="violet" />
+        <Stat label="Modèle disponible" value={`${ready} / ${st.models.length}`} icon={<BrainCircuit />} accent="violet" />
         <Stat label="Mode par défaut" value={st.generation_mode} accent="amber" />
         <Stat
           label="DocGen (from scratch)"
@@ -106,9 +104,7 @@ function ModelsOverview({ st, onSaved }: { st: LlmStatus; onSaved: () => void })
 
       {!st.mode_ready && (
         <Alert tone="warning" title="Le modèle du mode par défaut n'est pas encore disponible">
-          {st.generation_mode === "docgen"
-            ? "Entraînez DocGen : .\\.venv\\Scripts\\python -m training.docgen.train (le modèle est promu dans models/docgen)."
-            : "Entraînez l'adaptateur LoRA : .\\.venv\\Scripts\\python -m training.scripts.train."}
+          Entraînez DocGen : .\.venv\Scripts\python -m training.docgen.train (le modèle est promu dans models/docgen).
         </Alert>
       )}
 

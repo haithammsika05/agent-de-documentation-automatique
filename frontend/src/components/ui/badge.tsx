@@ -21,20 +21,3 @@ export type Tone = NonNullable<VariantProps<typeof badgeVariants>["tone"]>;
 export function Badge({ className, tone, ...props }: HTMLAttributes<HTMLSpanElement> & VariantProps<typeof badgeVariants>) {
   return <span className={cn(badgeVariants({ tone }), className)} {...props} />;
 }
-
-export const METHOD_TONE: Record<string, Tone> = {
-  GET: "blue",
-  POST: "green",
-  PUT: "amber",
-  PATCH: "violet",
-  DELETE: "red",
-};
-
-export const SEVERITY_TONE: Record<string, Tone> = {
-  high: "red",
-  error: "red",
-  medium: "amber",
-  warning: "amber",
-  low: "blue",
-  info: "default",
-};

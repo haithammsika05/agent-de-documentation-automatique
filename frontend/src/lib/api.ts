@@ -246,16 +246,16 @@ export interface HistoryEvent {
   created_at: string;
 }
 
-export type GenerationMode = "static" | "local_base" | "finetuned" | "docgen";
+export type GenerationMode = "static" | "docgen";
 
 export interface RuntimeSettings {
   generation_mode: GenerationMode;
   max_llm_items: number;
 }
 
-/** One of the models trained in this project (run locally by the backend, no Ollama). */
+/** The model trained in this project (DocGen, run locally by the backend). */
 export interface LocalModel {
-  id: "docgen:scratch" | "local:finetuned" | "local:base";
+  id: "docgen:scratch";
   mode: GenerationMode;
   label: string;
   path: string;
@@ -266,124 +266,5 @@ export interface LlmStatus {
   generation_mode: GenerationMode;
   mode_ready: boolean;
   models: LocalModel[];
-  local_models: { base: boolean; finetuned: boolean; docgen: boolean; base_model: string; loaded: string[] };
-}
-
-export interface DatasetStatistics {
-  total_examples: number;
-  train_examples: number;
-  validation_examples: number;
-  test_examples: number;
-  invalid_samples: number;
-  invalid_by_reason: Record<string, number>;
-  duplicates_removed: number;
-  processed_size_bytes: number;
-  columns?: string[];
-}
-
-export interface DatasetStatus {
-  name: string;
-  url: string;
-  downloaded: boolean;
-  raw_rows: number | null;
-  raw_size_bytes: number | null;
-  downloaded_at: string | null;
-  raw_columns?: string[];
-  processed: boolean;
-  valid: boolean;
-  counts: { train: number; validation: number; test: number } | null;
-  columns?: string[];
-  processed_at: string | null;
-  errors?: string[];
-  statistics: DatasetStatistics | null;
-  job: { running: boolean; step?: string; log?: string[]; returncode?: number | null; error?: string | null };
-}
-
-export interface DatasetSample {
-  id: string;
-  repo: string;
-  func_name: string;
-  code: string;
-  summary: string;
-  target?: string;
-}
-
-export interface DatasetVerifyReport {
-  dataset: string;
-  checked_at: string;
-  valid: boolean;
-  errors: string[];
-  total_examples: number;
-  processed_rows: number;
-  valid_examples: number;
-  removed_examples: number;
-  invalid_samples: number;
-  duplicates_removed: number;
-  empty_processed_rows: number;
-  train_examples: number;
-  validation_examples: number;
-  test_examples: number;
-  columns: string[];
-  raw: { available: boolean; files: number; rows: number; columns: string[]; problems: string[] };
-  splits: Record<string, { exists: boolean; rows: number; valid_rows: number; empty_rows: number; columns: string[]; error?: string | null }>;
-  samples: DatasetSample[];
-}
-
-export interface TrainingStatus {
-  state: string;
-  process_running: boolean;
-  device?: string;
-  run_id?: string;
-  step?: number;
-  max_steps?: number;
-  epoch?: number;
-  progress?: number;
-  train_loss?: number;
-  eval_loss?: number;
-  base_eval_loss?: number;
-  max_train_samples?: number | null;
-  planned?: { train_examples: number; full_training: boolean; optimizer_steps: number };
-  blockers?: string[];
-  error?: string;
-  promoted?: boolean;
-  output?: string[];
-}
-
-export interface LossPoint {
-  step: number;
-  epoch: number;
-  train_loss: number | null;
-  eval_loss: number | null;
-}
-
-export interface ModelCard {
-  run_id: string;
-  train_examples: number;
-  epochs: number;
-  full_training: boolean;
-  base_eval_loss: number;
-  finetuned_eval_loss: number;
-}
-
-export interface ModelsStatus {
-  base: { name: string; path: string; available: boolean };
-  finetuned: { path: string; available: boolean; model_card: ModelCard | null };
-}
-
-export interface EvaluationResult {
-  status: string;
-  n?: number;
-  rouge_l_f1?: number;
-  bleu4_sentence_avg?: number;
-  bleu4_corpus?: number;
-  exact_match?: number;
-  validation_loss?: number;
-  mean_inference_sec?: number;
-  reason?: string;
-}
-
-export interface EvaluationSummary {
-  created_at: string;
-  num_samples: number;
-  results: Record<string, EvaluationResult>;
+  local_models: { docgen: boolean; loaded: string[] };
 }

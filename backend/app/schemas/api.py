@@ -26,7 +26,7 @@ class ProjectOut(BaseModel):
 
 
 class GenerateRequest(BaseModel):
-    mode: Literal["static", "local_base", "finetuned", "docgen"] | None = None
+    mode: Literal["static", "docgen"] | None = None
     max_llm_items: int | None = Field(default=None, ge=0, le=500)
 
 
@@ -49,19 +49,19 @@ class DocumentOut(BaseModel):
 
 
 class LLMSelectRequest(BaseModel):
-    generation_mode: Literal["static", "local_base", "finetuned", "docgen"] | None = None
+    generation_mode: Literal["static", "docgen"] | None = None
 
 
 class LLMTestRequest(BaseModel):
     """Playground: document one function with one of the project's own models."""
 
-    model: Literal["docgen:scratch", "local:finetuned", "local:base"] = "docgen:scratch"
+    model: Literal["docgen:scratch"] = "docgen:scratch"
     language: Literal["python", "javascript", "typescript", "java"] = "python"
     code: str = Field(min_length=1, max_length=20000)
 
 
 class SettingsUpdate(BaseModel):
-    generation_mode: Literal["static", "local_base", "finetuned", "docgen"] | None = None
+    generation_mode: Literal["static", "docgen"] | None = None
     max_llm_items: int | None = Field(default=None, ge=0, le=500)
 
 

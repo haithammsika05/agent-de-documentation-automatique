@@ -62,7 +62,7 @@ with a parser that works on flattened text; docstrings with two or more "holes" 
 recompute it on user code at inference), and the corpus' `ast_data` is preserved as `ast_data_original`.
 
 ### CodeSearchNet-Python
-`khemprogrammer/code-search-net-python` (already used by the LoRA pipeline, `data/raw/code-search-net-python`):
+`khemprogrammer/code-search-net-python` (downloaded by `python -m training.scripts.download_dataset` into `data/raw/code-search-net-python`):
 455,243 rows, parquet; `code` still contains the docstring (stripped here), `repo` gives the repository.
 License on the card: Apache-2.0.
 
@@ -157,7 +157,8 @@ that no repository appears in two splits; training and evaluation re-check it an
 - After **every epoch**: validation loss / perplexity / token accuracy (no label smoothing) and greedy-decoding
   ROUGE-L / BLEU-4 on a fixed validation subset.
 - **Best checkpoint** = lowest validation loss (`training/docgen_runs/<run>/best.pt`, copied to `models/docgen/`).
-- **Early stopping** after 2 epochs without improvement of at least 0.005 (3 epochs are planned on CPU).
+- **Early stopping** after 2 epochs without improvement of at least 0.005 (`config.yaml` plans 3 epochs; the
+  reported run used `--epochs 10 --max-codesearchnet 30000`).
 - Losses: `training/docgen_runs/<run>/loss_history.csv`, copied to `reports/docgen_training_loss.csv`;
   summary in `reports/docgen_training_summary.json`.
 
@@ -174,7 +175,7 @@ the playground). `DocGenDocumenter` writes the summary and Args / Returns / Rais
 functions, methods and classes; parameters and exceptions absent from the analysed code are discarded and
 reported. Signatures, types and endpoints always come from static analysis.
 
-## Measured results (run of 2026-12-18)
+## Measured results (dataset of 2026-12-18, training run `docgen_long` of 2026-12-19/20)
 
 ### Dataset (`reports/docgen_dataset_report.md`, `data/docgen/dataset_report.json`)
 
@@ -191,7 +192,41 @@ reported. Signatures, types and endpoints always come from static analysis.
 removal reasons are URL/HTML in the docstring, summaries under 3 words, unparsable code and code over
 the size limit; per-source counts are in the report.
 
-<!-- DOCGEN-RESULTS -->
+### Training (`reports/docgen_training_summary.json`, `reports/docgen_training_loss.csv`)
+Run `docgen_long` on CPU: 5,809,152 parameters, 56,065 training examples (AST corpus 24,641, Code2Doc 1,424,
+CodeSearchNet capped at 30,000), 3,400 validation examples, 1,753 steps per epoch, 49.6 % of the inputs truncated.
+10 epochs were planned (`--epochs 10 --max-codesearchnet 30000`); **the process stopped during epoch 6** after about
+8 h of compute, so `train.py` never reached its promotion step. The best checkpoint (epoch 5) was promoted by hand
+with the same procedure (`models/docgen/model.pt`, `tokenizer.json`, `model_card.json` with `"interrupted": true`,
+copies in `reports/`).
+
+| Epoch | Train loss | Val loss | Val perplexity | Token acc. | ROUGE-L | BLEU-4 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 5.856 | 4.679 | 107.7 | 24.4 % | 14.6 | 0.2 |
+| 2 | 4.769 | 4.261 | 70.9 | 28.2 % | 17.3 | 0.1 |
+| 3 | 4.378 | 4.097 | 60.2 | 30.1 % | 18.3 | 0.5 |
+| 4 | 4.118 | 3.996 | 54.4 | 31.1 % | 18.7 | 1.6 |
+| **5** | 3.900 | **3.972** | 53.1 | 31.6 % | 17.7 | 0.7 |
+
+ROUGE-L / BLEU-4 here are greedy decoding on 160 fixed validation examples. The validation loss was still going
+down: the model has not converged.
+
+### Test evaluation (`reports/docgen_evaluation.json`, `reports/docgen_test_samples.jsonl`)
+2,300 test examples from 814 repositories absent from training (overlap checked: 0), greedy decoding, 23 min on CPU.
+
+| | BLEU-4 | ROUGE-L | Summary ROUGE-L | F1 Args | F1 Returns | F1 Raises | Param. recall | Param. precision |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| DocGen | 1.4 | 19.0 | **21.7** | 43.1 | **38.3** | **2.5** | 19.1 | 79.8 |
+| Signature template (not learned) | 1.4 | **20.5** | 17.7 | **66.0** | 0.0 | 0.0 | **98.9** | **100.0** |
+
+Test loss 3.733, perplexity 41.8, token accuracy 34.8 %. Per source, summary ROUGE-L is 20.4 (AST corpus), 20.6
+(Code2Doc) and 23.2 (CodeSearchNet); methods (21.4 ROUGE-L) are handled better than classes (11.6).
+
+**Reading.** DocGen writes better summaries than the template and learns the Returns / Raises sections, but it is
+below the template on overall ROUGE-L and on parameters: it documents only 19 % of the expected parameters, and
+20 % of the parameter names it writes do not exist in the signature. The agent discards those invented names
+(`rejected`), so they never reach the generated documentation, but parameter coverage stays low. These are the
+results of a small model trained five epochs on a laptop CPU; training longer on a GPU is the next step.
 
 ## Limits (honest scope)
 - The model is trained on object-level documentation (functions, methods, classes). README files, module pages
@@ -199,4 +234,5 @@ the size limit; per-source counts are in the report.
   analysis; the training data contains no README/architecture targets, so the model does not write them itself.
 - The AST corpus docstrings are flattened and partly stripped of code references; the worst cases are removed,
   but single holes remain in some targets.
-- CPU training with a capped CodeSearchNet subset: see the reports for the actual figures of the run.
+- CPU training with a capped CodeSearchNet subset, interrupted after 5 of 10 planned epochs: the model has not
+  converged (see the figures above).

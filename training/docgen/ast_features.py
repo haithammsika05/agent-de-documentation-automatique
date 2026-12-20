@@ -81,13 +81,6 @@ def _docstring_node(node: ast.AST) -> ast.Expr | None:
     return None
 
 
-def extract_docstring(code: str) -> str | None:
-    """Docstring of the main definition (None when absent)."""
-    tree = parse(code)
-    node = main_definition(tree)
-    return ast.get_docstring(node, clean=True)
-
-
 def strip_docstrings(code: str) -> str:
     """Remove every docstring (module, classes, functions) from ``code``; keeps comments and layout otherwise.
 
