@@ -6,7 +6,7 @@ import json
 
 import yaml
 
-from app.generators.markdown import has_valid_markdown_structure, parse_endpoint_doc, parse_function_doc, render_endpoint_doc, render_function_doc
+from app.generators.markdown import has_valid_markdown_structure, parse_endpoint_doc, parse_function_doc, render_class_doc, render_endpoint_doc, render_function_doc
 from app.generators.openapi import build_openapi, to_json, to_yaml, validate_openapi
 from app.generators.readme import generate_readme, merge_readme
 
@@ -79,3 +79,17 @@ def test_exports(client, shop_project):
     d = client.get(f"/api/projects/{pid}/docs/openapi_yaml/download")
     assert d.status_code == 200 and "openapi.yaml" in d.headers["content-disposition"]
     assert yaml.safe_load(d.text)["openapi"].startswith("3.")
+
+
+def test_author_docstring_wins_over_model_text():
+    fn = {"name": "f", "signature": "def f(x, y)", "params": [{"name": "x"}, {"name": "y"}], "returns": "int",
+          "raises": ["ValueError"], "docstring": "Human summary.\n\nArgs:\n    x: human x\n"}
+    md = render_function_doc(fn, "python", summary="Model summary.", param_descriptions={"x": "model x", "y": "model y"},
+                             return_description="model return", raise_descriptions={"ValueError": "model raise"})
+    assert "Human summary." in md and "human x" in md and "Model summary." not in md and "model x" not in md
+    assert all(t in md for t in ("model y", "model return", "model raise"))  # gaps are still filled
+    cls = {"name": "C", "docstring": "Human class.", "methods": [{"name": "m", "signature": "def m()", "docstring": "Human method."},
+                                                                  {"name": "n", "signature": "def n()"}]}
+    md = render_class_doc(cls, "python", summary="Model class.", method_summaries={"m": "Model m.", "n": "Model n."})
+    assert "Human class." in md and "Human method." in md and "Model n." in md
+    assert "Model class." not in md and "Model m." not in md

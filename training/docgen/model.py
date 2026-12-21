@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable
 
 import torch
 from torch import nn
@@ -68,6 +68,25 @@ class Codec:
         return self.tok.decode(out, skip_special_tokens=True).strip()
 
 
+def repetition_guard(tokenizer, ngram: int = 3) -> Callable[[list[int]], set[int]]:
+    """Decoding constraint against degenerate loops ("an an an an"): returns the tokens that must not come next.
+
+    Within the current line, a token may not directly follow itself and no ``ngram`` may occur twice.  The scope is
+    the line, not the whole text, because every item of an Args section legitimately starts with the same tokens."""
+    breaks = {i for t, i in tokenizer.get_vocab().items() if "\u010a" in t}  # byte-level symbol of "\n"
+
+    def banned(seq: list[int]) -> set[int]:
+        start = next((k + 1 for k in range(len(seq) - 1, -1, -1) if seq[k] in breaks), 0)
+        line = seq[start:]
+        out = {line[-1]} if line else set()
+        if ngram > 1 and len(line) >= ngram:
+            prefix = line[-(ngram - 1):]
+            out |= {line[i + ngram - 1] for i in range(len(line) - ngram + 1) if line[i:i + ngram - 1] == prefix}
+        return out
+
+    return banned
+
+
 def pad_batch(seqs: list[list[int]], pad: int) -> torch.Tensor:
     n = max(len(s) for s in seqs)
     return torch.tensor([s + [pad] * (n - len(s)) for s in seqs], dtype=torch.long)
@@ -119,12 +138,17 @@ class DocTransformer(nn.Module):
         return self.decode(tgt_in, memory, mask)
 
     @torch.no_grad()
-    def greedy(self, src: torch.Tensor, bos: int, eos: int, max_len: int) -> list[list[int]]:
+    def greedy(self, src: torch.Tensor, bos: int, eos: int, max_len: int,
+               guard: Callable[[list[int]], set[int]] | None = None) -> list[list[int]]:
         memory, mask = self.encode(src)
         ys = torch.full((src.size(0), 1), bos, dtype=torch.long, device=src.device)
         done = torch.zeros(src.size(0), dtype=torch.bool, device=src.device)
         for _ in range(min(max_len, self.tgt_pos.num_embeddings) - 1):
             logits = self.decode(ys, memory, mask, last_only=True)
+            if guard is not None:
+                for row, seq in enumerate(ys.tolist()):
+                    if not done[row]:
+                        logits[row, list(guard(seq[1:]))] = float("-inf")
             nxt = logits.argmax(-1).masked_fill(done, self.pad_id)
             ys = torch.cat([ys, nxt[:, None]], 1)
             done |= nxt.eq(eos)
@@ -134,8 +158,9 @@ class DocTransformer(nn.Module):
 
     @torch.no_grad()
     def beam(self, src: torch.Tensor, bos: int, eos: int, max_len: int, beam_size: int = 4,
-             length_penalty: float = 1.0, no_repeat_ngram: int = 3) -> list[int]:
-        """Beam search for ONE source sequence (src shape [1, n])."""
+             length_penalty: float = 1.0, no_repeat_ngram: int = 3,
+             guard: Callable[[list[int]], set[int]] | None = None) -> list[int]:
+        """Beam search for ONE source sequence (src shape [1, n]).  ``guard`` replaces ``no_repeat_ngram``."""
         memory, mask = self.encode(src)
         beams: list[tuple[float, list[int]]] = [(0.0, [bos])]
         finished: list[tuple[float, list[int]]] = []
@@ -145,7 +170,10 @@ class DocTransformer(nn.Module):
                                last_only=True).log_softmax(-1)
             cands = []
             for (score, seq), lp in zip(beams, logp):
-                if no_repeat_ngram and len(seq) >= no_repeat_ngram:
+                if guard is not None:
+                    lp = lp.clone()
+                    lp[list(guard(seq[1:]))] = -1e9
+                elif no_repeat_ngram and len(seq) >= no_repeat_ngram:
                     prefix = tuple(seq[-(no_repeat_ngram - 1):])
                     banned = {seq[i + no_repeat_ngram - 1] for i in range(len(seq) - no_repeat_ngram + 1)
                               if tuple(seq[i:i + no_repeat_ngram - 1]) == prefix}

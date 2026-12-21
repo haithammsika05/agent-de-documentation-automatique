@@ -295,3 +295,47 @@ def test_docgen_documenter_grounds_output_on_analysed_code(monkeypatch):
     assert d.raises == {"ZeroDivisionError": "if b is 0"}
     assert "invented parameter 'zzz'" in d.rejected and any("KeyError" in r for r in d.rejected)
     assert DocGenDocumenter().describe_function(fn, "java", "x").summary is None
+
+
+def test_exception_is_rejected_when_the_code_raises_nothing(monkeypatch):
+    from app.services import local_model_service as lms
+    from app.services.llm_documenter import DocGenDocumenter
+
+    class FakeGen:
+        def document(self, code):
+            return {"summary": "Add.", "args": None, "returns": None, "raises": "    ValueError: never", "latency_sec": 0.01}
+
+    monkeypatch.setattr(lms, "get_docgen", lambda: FakeGen())
+    d = DocGenDocumenter().describe_function({"params": [], "raises": []}, "python", "def add():\n    return 1")
+    assert d.raises == {} and d.rejected == ["exception 'ValueError' not raised in the code"]
+
+
+def test_module_summary_lists_contents_without_calling_the_model(monkeypatch):
+    from app.services import local_model_service as lms
+    from app.services.llm_documenter import DocGenDocumenter
+
+    monkeypatch.setattr(lms, "get_docgen", lambda: pytest.fail("the model must not describe a module"))
+    doc = DocGenDocumenter()
+    assert doc.describe_module("m.py", ["Order"], ["load", "save"]).summary == "Defines the class `Order` and the functions `load`, `save`."
+    assert doc.describe_module("n.py", [], list("abcdefg")).summary == "Defines the functions `a`, `b`, `c`, `d`, `e` and 2 more."
+    assert doc.describe_module("empty.py", [], []).summary is None
+    assert [p for p, _ in doc.module_summaries] == ["m.py", "n.py"]
+
+
+def test_repetition_guard_blocks_loops_but_not_the_args_layout(tmp_path):
+    import torch
+
+    from training.docgen.model import DocTransformer, repetition_guard, train_tokenizer
+
+    tok = train_tokenizer(["Args:\n    a: The value.\n    b: The value."] * 5, 300, 1, tmp_path / "tok.json")
+    guard = repetition_guard(tok)
+    ids = tok.encode("Args:\n    a: The value.\n    b: The value.").ids
+    assert all(ids[i] not in guard(ids[:i]) for i in range(len(ids)))  # same wording on two lines stays possible
+    assert guard([]) == set() and 7 in guard([7])
+    assert 9 in guard([7, 8, 9, 7, 8]) and 9 not in guard([7, 8, 9, 6, 8])
+
+    torch.manual_seed(0)
+    model = DocTransformer(tok.get_vocab_size(), 0, d_model=16, nhead=2, encoder_layers=1, decoder_layers=1,
+                           dim_feedforward=16, dropout=0.0, max_source_tokens=8, max_target_tokens=30).eval()
+    out = model.greedy(torch.tensor([[12, 13, 2]]), 1, 2, 30, guard=guard)[0]
+    assert all(t not in guard(out[:i]) for i, t in enumerate(out))

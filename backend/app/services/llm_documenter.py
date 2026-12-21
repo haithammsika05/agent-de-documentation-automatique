@@ -34,8 +34,9 @@ def code_excerpt(source: str | None, start: int, end: int, max_lines: int = 80) 
 
 
 class _ObjectDocumenter:
-    """Shared logic: classes (and their methods), modules, endpoint handlers and the project summary are
-    described from the code of each object.  Subclasses implement ``_describe``."""
+    """Shared logic: classes (and their methods) and endpoint handlers are described from their code; modules and
+    the project are summarised from their analysed contents, without a model call (DocGen is trained on single
+    functions and classes).  Subclasses implement ``_describe``."""
 
     model = ""
 
@@ -73,12 +74,19 @@ class _ObjectDocumenter:
                 return LLMDescriptions()
             parts = [f"`{path}`: {summary}" for path, summary in self.module_summaries[:6]]
             return LLMDescriptions(summary=_clean("Main modules - " + " ".join(parts)))
-        path = str(facts.get("path") or facts.get("handler") or "")
-        if not code.strip() or (path and not path.endswith(".py") and kind == "module"):
+        if not code.strip():
             return LLMDescriptions()
-        out = self._describe(code, f"Describe in one sentence what the following Python {kind} does.")
-        if kind == "module" and out.summary:
-            self.module_summaries.append((path, out.summary))
+        return self._describe(code, f"Describe in one sentence what the following Python {kind} does.")
+
+    def describe_module(self, path: str, classes: list[str], functions: list[str]) -> LLMDescriptions:
+        """Factual summary: what the module defines, never what a single one of its functions does."""
+        parts = [f"{label} {', '.join(f'`{n}`' for n in names[:5])}" + (f" and {len(names) - 5} more" if len(names) > 5 else "")
+                 for label, names in (("classes" if len(classes) > 1 else "class", classes),
+                                      ("functions" if len(functions) > 1 else "function", functions)) if names]
+        if not parts:
+            return LLMDescriptions()
+        out = LLMDescriptions(summary=f"Defines the {' and the '.join(parts)}.")
+        self.module_summaries.append((path, out.summary))
         return out
 
 
@@ -139,7 +147,7 @@ class DocGenDocumenter(_ObjectDocumenter):
         out.returns = _clean(" ".join((res["returns"] or "").split()))
         declared = set(fn.get("raises") or [])
         for name, desc in _section_items(res["raises"]).items():
-            if not declared or name in declared:
+            if name in declared:
                 out.raises[name] = desc
             else:
                 out.rejected.append(f"exception '{name}' not raised in the code")

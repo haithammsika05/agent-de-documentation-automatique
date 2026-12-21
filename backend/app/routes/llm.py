@@ -77,7 +77,8 @@ def test(body: LLMTestRequest, db: Session = Depends(get_db)):
     db.commit()
     if desc.error:
         raise HTTPException(502, desc.error)
-    doc = render_function_doc(fn, body.language, summary=desc.summary, param_descriptions=desc.params,
+    # The playground shows what DocGen writes, so an existing docstring must not take precedence here.
+    doc = render_function_doc({**fn, "docstring": None}, body.language, summary=desc.summary, param_descriptions=desc.params,
                               return_description=desc.returns, raise_descriptions=desc.raises)
     return {"markdown": doc, "static_markdown": render_function_doc(fn, body.language), "json_valid": True,
             "summary": desc.summary, "rejected": desc.rejected, "duration_ms": desc.duration_ms,

@@ -175,6 +175,13 @@ the playground). `DocGenDocumenter` writes the summary and Args / Returns / Rais
 functions, methods and classes; parameters and exceptions absent from the analysed code are discarded and
 reported. Signatures, types and endpoints always come from static analysis.
 
+- **Repetition guard** (`model.repetition_guard`): when documenting a project, a token may not directly repeat and no
+  trigram may occur twice within a line. On 200 validation examples, outputs with a degenerate loop
+  ("an an an an") went from 2.5 % to 0 %, and summary ROUGE-L from 23.2 to 23.8. It prevents loops, not wrong
+  descriptions. The test results below were measured **without** the guard (plain greedy decoding).
+- **Existing docstrings win**: DocGen text only fills what the author left undocumented.
+- **Module summaries** list the classes and functions of the module; the model, trained on single objects, is not used.
+
 ## Measured results (dataset of 2026-12-18, training run `docgen_long` of 2026-12-19/20)
 
 ### Dataset (`reports/docgen_dataset_report.md`, `data/docgen/dataset_report.json`)

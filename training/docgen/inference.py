@@ -15,7 +15,7 @@ import torch
 
 from training.docgen import ast_features as A
 from training.docgen import metrics as M
-from training.docgen.model import Codec, DocTransformer, load_tokenizer
+from training.docgen.model import Codec, DocTransformer, load_tokenizer, repetition_guard
 from training.scripts.common import resolve
 
 DEFAULT_DIR = "models/docgen"
@@ -26,6 +26,7 @@ class DocGenerator:
                  max_ast_words: int | None = None) -> None:
         self.model, self.codec, self.use_ast, self.max_ast_words = model.eval(), codec, use_ast, max_ast_words
         self.max_new_tokens, self.device = max_new_tokens, device
+        self.guard = repetition_guard(codec.tok)
 
     @classmethod
     def available(cls, model_dir: str | Path = DEFAULT_DIR) -> bool:
@@ -58,9 +59,10 @@ class DocGenerator:
         started = time.perf_counter()
         with torch.no_grad():
             if beam_size > 1:
-                ids = self.model.beam(src, self.codec.bos, self.codec.eos, self.max_new_tokens, beam_size)
+                ids = self.model.beam(src, self.codec.bos, self.codec.eos, self.max_new_tokens, beam_size,
+                                      guard=self.guard)
             else:
-                ids = self.model.greedy(src, self.codec.bos, self.codec.eos, self.max_new_tokens)[0]
+                ids = self.model.greedy(src, self.codec.bos, self.codec.eos, self.max_new_tokens, guard=self.guard)[0]
         text = self.codec.decode(ids)
         sec = M.sections(text)
         return {"text": text, "summary": sec["summary"], "args": sec["Args"], "returns": sec["Returns"],

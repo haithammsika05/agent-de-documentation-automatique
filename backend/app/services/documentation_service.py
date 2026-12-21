@@ -132,11 +132,9 @@ def generate_documents(db: Session, project_id: str, mode: str | None = None, ma
             for meth in cls["methods"]:
                 class_parts.append(render_function_doc(meth, lang, heading_level=3))
         summary = None
-        if use_llm() and not m.get("docstring") and (m["functions"] or m["classes"]):
-            d = documenter.describe_text("module", {"path": m["path"], "classes": [c["name"] for c in m["classes"]],
-                                                    "functions": [f["signature"] for f in m["functions"]]}, source(m["path"])[:3000])
-            record(f"module {m['path']}", d)
-            summary = d.summary
+        if documenter is not None and not m.get("docstring"):
+            summary = documenter.describe_module(m["path"], [c["name"] for c in m["classes"]],
+                                                 [f["name"] for f in m["functions"]]).summary
         module_parts.append(render_module_doc(m, summary=summary, include_details=False))
     if len(class_parts) == 2:
         class_parts.append("_No classes detected._")

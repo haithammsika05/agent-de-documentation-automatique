@@ -70,11 +70,12 @@ def render_function_doc(
 ) -> str:
     parsed = parse_docstring(_p(fn, "docstring"))
     facts = function_facts(fn, language)
-    pdesc = {**parsed.params, **(param_descriptions or {})}
-    rdesc = {**parsed.raises, **(raise_descriptions or {})}
+    # Text written by the author wins; model descriptions only fill what the docstring leaves empty.
+    pdesc = {**(param_descriptions or {}), **{k: v for k, v in parsed.params.items() if v}}
+    rdesc = {**(raise_descriptions or {}), **{k: v for k, v in parsed.raises.items() if v}}
     h = "#" * heading_level
     out = [f"{h} `{_p(fn, 'qualname') or _p(fn, 'name')}`", "", f"**Signature:** `{_p(fn, 'signature')}`", ""]
-    out += [summary or parsed.summary or NO_SUMMARY, ""]
+    out += [parsed.summary or summary or NO_SUMMARY, ""]
     out += [f"{h}# Parameters", ""]
     if facts["params"]:
         out += ["| Name | Type | Required | Default | Description |", "|------|------|----------|---------|-------------|"]
@@ -93,7 +94,7 @@ def render_function_doc(
         out.append("_Constructor (no return value)._")
     else:
         rtype = facts["returns"]
-        desc = return_description or parsed.returns
+        desc = parsed.returns or return_description
         if rtype in {"None", "void"} and not desc:
             out.append(f"`{rtype}` — the function does not return a value.")
         else:
@@ -117,7 +118,7 @@ def render_class_doc(cls: dict, language: str, summary: str | None = None, metho
     decorators = _p(cls, "decorators", [])
     if decorators:
         out += [f"**Decorators / annotations:** {', '.join(f'`{d}`' for d in decorators)}", ""]
-    out += [summary or parsed.summary or NO_SUMMARY, ""]
+    out += [parsed.summary or summary or NO_SUMMARY, ""]
     attrs = _p(cls, "attributes", [])
     out += [f"{h}# Attributes", ""]
     if attrs:
@@ -132,7 +133,7 @@ def render_class_doc(cls: dict, language: str, summary: str | None = None, metho
     if methods:
         out += ["| Method | Signature | Description |", "|--------|-----------|-------------|"]
         for m in methods:
-            ms = (method_summaries or {}).get(_p(m, "name")) or parse_docstring(_p(m, "docstring")).summary or NOT_DOCUMENTED
+            ms = parse_docstring(_p(m, "docstring")).summary or (method_summaries or {}).get(_p(m, "name")) or NOT_DOCUMENTED
             out.append(f"| `{_p(m, 'name')}` | `{_cell(_p(m, 'signature'))}` | {_cell(ms)} |")
     else:
         out.append("_No methods._")
@@ -146,7 +147,7 @@ def _names(items: list) -> str:
 def render_module_doc(module: dict, summary: str | None = None, include_details: bool = True) -> str:
     language = _p(module, "language")
     out = [f"# Module `{_p(module, 'path')}`", "", f"**Language:** {language} · **Lines:** {_p(module, 'lines')}", ""]
-    out += [summary or parse_docstring(_p(module, "docstring")).summary or NO_SUMMARY, ""]
+    out += [parse_docstring(_p(module, "docstring")).summary or summary or NO_SUMMARY, ""]
     imports = _p(module, "imports", [])
     out += ["## Imports", ""]
     if imports:
